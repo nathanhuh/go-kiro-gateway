@@ -543,7 +543,6 @@ func TestConvertResponsesRequest_DeduplicatesCustomCallLifecycleAndArrayOutput(t
 		Tools:          result.Tools,
 		ModelID:        "gpt-5.6-terra",
 		ConversationID: "conv_1",
-		InjectThinking: false,
 		Cfg:            testCfg(),
 	})
 	if err != nil {

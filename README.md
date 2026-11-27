@@ -52,7 +52,7 @@ This project is not affiliated with, endorsed by, or sponsored by Amazon Web Ser
 | **OpenAI-compatible API** | Works with any OpenAI-compatible tool |
 | **Anthropic-compatible API** | Native `/v1/messages` endpoint |
 | **VPN/Proxy Support** | HTTP/SOCKS5 proxy for restricted networks |
-| **Extended Thinking** | Enhanced reasoning and thinking handling |
+| **Reasoning** | Reasoning event formatting when supported by the backend |
 | **Vision Support** | Send images to a model |
 | **Tool Calling** | Supports function calls |
 | **Full message history** | Passes complete conversation context |

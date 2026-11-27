@@ -320,6 +320,7 @@ func TestMessages_Streaming_KiroError(t *testing.T) {
 		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
 // ---------------------------------------------------------------------------
 
 func TestMessages_ModelResolution(t *testing.T) {
@@ -360,9 +361,6 @@ func TestMessages_TruncationRecovery_ToolResult(t *testing.T) {
 		Description:              "Test gateway description",
 		DebugMode:                "off",
 		TruncationRecovery:       true,
-		FakeReasoningEnabled:     false,
-		FakeReasoningMaxTokens:   8000,
-		FakeReasoningHandling:    "as_reasoning_content",
 		ToolDescriptionMaxLength: 10000,
 	}
 

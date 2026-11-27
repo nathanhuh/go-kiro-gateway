@@ -40,9 +40,6 @@ services:
       # VPN/Proxy settings (for restricted networks)
       - VPN_PROXY_URL=${VPN_PROXY_URL:-}
 
-      # Fake reasoning
-      - FAKE_REASONING=${FAKE_REASONING:-true}
-      - FAKE_REASONING_HANDLING=${FAKE_REASONING_HANDLING:-as_reasoning_content}
 
       # Truncation recovery
       - TRUNCATION_RECOVERY=${TRUNCATION_RECOVERY:-true}

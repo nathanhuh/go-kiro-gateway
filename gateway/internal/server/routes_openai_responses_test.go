@@ -37,9 +37,6 @@ func newTestServerWithResponsesMode(t *testing.T, mode string) *server.Server {
 		Description:              "Test",
 		DebugMode:                "off",
 		TruncationRecovery:       false,
-		FakeReasoningEnabled:     false,
-		FakeReasoningMaxTokens:   8000,
-		FakeReasoningHandling:    "as_reasoning_content",
 		ToolDescriptionMaxLength: 10000,
 		OpenAIAPIMode:            mode,
 	}

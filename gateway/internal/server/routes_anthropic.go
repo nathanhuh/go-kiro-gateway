@@ -127,7 +127,6 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		Tools:          converted.Tools,
 		ConversationID: conversationID,
 		ProfileARN:     profileARN,
-		InjectThinking: true,
 		Thinking:       thinkingConfig,
 		Cfg:            s.config,
 	}); err != nil {
@@ -153,7 +152,6 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		ModelID:        modelID,
 		ConversationID: conversationID,
 		ProfileARN:     profileARN,
-		InjectThinking: true,
 		Thinking:       thinkingConfig,
 		Model:          req.Model,
 		KiroURL:        kiroURL,

@@ -43,13 +43,6 @@ type Config struct {
 	FirstTokenMaxRetries int
 	StreamingReadTimeout time.Duration
 
-	// Fake Reasoning
-	FakeReasoningEnabled       bool
-	FakeReasoningMaxTokens     int
-	FakeReasoningHandling      string
-	FakeReasoningInitialBuffer int
-	FakeReasoningOpenTags      []string
-
 	// Truncation
 	TruncationRecovery bool
 
@@ -141,14 +134,6 @@ func Load() (*Config, error) {
 	cfg.FirstTokenTimeout = time.Duration(envFloat("FIRST_TOKEN_TIMEOUT", 30)) * time.Second
 	cfg.FirstTokenMaxRetries = envInt("FIRST_TOKEN_MAX_RETRIES", 3)
 	cfg.StreamingReadTimeout = time.Duration(envFloat("STREAMING_READ_TIMEOUT", 300)) * time.Second
-
-	cfg.FakeReasoningEnabled = envBoolDefault("FAKE_REASONING", true)
-	cfg.FakeReasoningMaxTokens = envInt("FAKE_REASONING_MAX_TOKENS", 4000)
-	cfg.FakeReasoningHandling = envEnum("FAKE_REASONING_HANDLING", "as_reasoning_content",
-		[]string{"as_reasoning_content", "remove", "pass", "strip_tags"})
-	cfg.FakeReasoningInitialBuffer = envInt("FAKE_REASONING_INITIAL_BUFFER_SIZE", 20)
-	cfg.FakeReasoningOpenTags = envCommaSeparated("FAKE_REASONING_OPEN_TAGS",
-		[]string{"<thinking>", "<think>", "<reasoning>", "<thought>"})
 
 	cfg.TruncationRecovery = envBoolDefault("TRUNCATION_RECOVERY", true)
 

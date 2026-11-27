@@ -232,7 +232,7 @@ A single `Config` struct populated from environment variables, `.env` file, and 
 
 **Priority**: CLI flags → environment variables → defaults.
 
-Key settings include server host/port, authentication credentials, proxy URL, timeouts, fake reasoning, truncation recovery, debug mode, model aliases, and hidden models.
+Key settings include server host/port, authentication credentials, proxy URL, timeouts, truncation recovery, debug mode, model aliases, and hidden models.
 
 ### 6.2 Authentication (`internal/auth/`)
 

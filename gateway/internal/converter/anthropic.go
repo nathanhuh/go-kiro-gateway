@@ -438,7 +438,6 @@ func BuildAnthropicKiroPayload(
 		Tools:          converted.Tools,
 		ConversationID: conversationID,
 		ProfileARN:     profileARN,
-		InjectThinking: true,
 		Cfg:            cfg,
 	})
 }

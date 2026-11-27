@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/chasedputnam/go-kiro-gateway/gateway/internal/config"
-	"github.com/chasedputnam/go-kiro-gateway/gateway/internal/thinking"
 )
 
 // ---------------------------------------------------------------------------
@@ -74,23 +73,9 @@ func combineChunks(chunks ...[]byte) []byte {
 // defaultOpts returns StreamOptions with thinking disabled and no timeout.
 func defaultOpts() StreamOptions {
 	return StreamOptions{
-		FirstTokenTimeout:    0,
-		EnableThinkingParser: false,
+		FirstTokenTimeout: 0,
 	}
 }
-
-// thinkingOpts returns StreamOptions with thinking enabled.
-func thinkingOpts(mode thinking.HandlingMode) StreamOptions {
-	return StreamOptions{
-		FirstTokenTimeout:    0,
-		EnableThinkingParser: true,
-		ThinkingHandlingMode: mode,
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Tests: ParseKiroStream — content events
-// ---------------------------------------------------------------------------
 
 func TestParseKiroStream_ContentEvents(t *testing.T) {
 	data := combineChunks(
@@ -230,53 +215,12 @@ func TestParseKiroStream_UsageEvents(t *testing.T) {
 // Tests: ParseKiroStream — thinking parser integration
 // ---------------------------------------------------------------------------
 
-func TestParseKiroStream_ThinkingParser(t *testing.T) {
-	data := combineChunks(
-		makeContentChunk("<thinking>reasoning here</thinking>The answer is 42"),
-	)
-	r := bytes.NewReader(data)
-
-	opts := thinkingOpts(thinking.AsReasoningContent)
-	ch := ParseKiroStream(context.Background(), r, opts)
-	events := collectEvents(ch)
-
-	thinkingEvents := filterByType(events, EventTypeThinking)
-	contentEvents := filterByType(events, EventTypeContent)
-
-	if len(thinkingEvents) == 0 {
-		t.Fatal("expected at least 1 thinking event")
-	}
-
-	// Collect all thinking content.
-	var thinkingContent string
-	for _, evt := range thinkingEvents {
-		thinkingContent += evt.ThinkingContent
-	}
-	if !strings.Contains(thinkingContent, "reasoning here") {
-		t.Errorf("thinking content = %q, want to contain %q", thinkingContent, "reasoning here")
-	}
-
-	// Collect all regular content.
-	var regularContent string
-	for _, evt := range contentEvents {
-		regularContent += evt.Content
-	}
-	if !strings.Contains(regularContent, "The answer is 42") {
-		t.Errorf("regular content = %q, want to contain %q", regularContent, "The answer is 42")
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Tests: ParseKiroStream — first token timeout
-// ---------------------------------------------------------------------------
-
 func TestParseKiroStream_FirstTokenTimeout(t *testing.T) {
 	// Create a reader that blocks forever.
 	pr, _ := io.Pipe()
 
 	opts := StreamOptions{
-		FirstTokenTimeout:    100 * time.Millisecond,
-		EnableThinkingParser: false,
+		FirstTokenTimeout: 100 * time.Millisecond,
 	}
 
 	ch := ParseKiroStream(context.Background(), pr, opts)
@@ -430,8 +374,7 @@ func TestStreamWithFirstTokenRetry_TimeoutRetry(t *testing.T) {
 	}
 
 	opts := StreamOptions{
-		FirstTokenTimeout:    100 * time.Millisecond,
-		EnableThinkingParser: false,
+		FirstTokenTimeout: 100 * time.Millisecond,
 	}
 
 	ch := StreamWithFirstTokenRetry(context.Background(), makeReq, opts, 3)
@@ -460,8 +403,7 @@ func TestStreamWithFirstTokenRetry_AllRetriesExhausted(t *testing.T) {
 	}
 
 	opts := StreamOptions{
-		FirstTokenTimeout:    50 * time.Millisecond,
-		EnableThinkingParser: false,
+		FirstTokenTimeout: 50 * time.Millisecond,
 	}
 
 	ch := StreamWithFirstTokenRetry(context.Background(), makeReq, opts, 2)
@@ -483,11 +425,7 @@ func TestStreamWithFirstTokenRetry_AllRetriesExhausted(t *testing.T) {
 
 func TestDefaultStreamOptions(t *testing.T) {
 	cfg := &config.Config{
-		FirstTokenTimeout:          15 * time.Second,
-		FakeReasoningEnabled:       true,
-		FakeReasoningHandling:      "as_reasoning_content",
-		FakeReasoningOpenTags:      []string{"<thinking>", "<think>"},
-		FakeReasoningInitialBuffer: 30,
+		FirstTokenTimeout: 15 * time.Second,
 	}
 
 	opts := DefaultStreamOptions(cfg)
@@ -495,18 +433,7 @@ func TestDefaultStreamOptions(t *testing.T) {
 	if opts.FirstTokenTimeout != 15*time.Second {
 		t.Errorf("FirstTokenTimeout = %v, want 15s", opts.FirstTokenTimeout)
 	}
-	if !opts.EnableThinkingParser {
-		t.Error("EnableThinkingParser should be true")
-	}
-	if opts.ThinkingHandlingMode != thinking.AsReasoningContent {
-		t.Errorf("ThinkingHandlingMode = %q, want %q", opts.ThinkingHandlingMode, thinking.AsReasoningContent)
-	}
-	if len(opts.ThinkingOpenTags) != 2 {
-		t.Errorf("ThinkingOpenTags length = %d, want 2", len(opts.ThinkingOpenTags))
-	}
-	if opts.ThinkingInitialBuffer != 30 {
-		t.Errorf("ThinkingInitialBuffer = %d, want 30", opts.ThinkingInitialBuffer)
-	}
+
 }
 
 // ---------------------------------------------------------------------------

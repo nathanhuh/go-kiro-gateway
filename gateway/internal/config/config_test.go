@@ -21,9 +21,6 @@ func clearConfigEnvVars(t *testing.T) {
 		"KIRO_REGION", "KIRO_CREDS_FILE", "KIRO_CLI_DB_FILE",
 		"VPN_PROXY_URL",
 		"FIRST_TOKEN_TIMEOUT", "FIRST_TOKEN_MAX_RETRIES", "STREAMING_READ_TIMEOUT",
-		"FAKE_REASONING", "FAKE_REASONING_MAX_TOKENS",
-		"FAKE_REASONING_HANDLING", "FAKE_REASONING_INITIAL_BUFFER_SIZE",
-		"FAKE_REASONING_OPEN_TAGS",
 		"TRUNCATION_RECOVERY",
 		"DEBUG_MODE", "DEBUG_DIR",
 		"LOG_LEVEL",
@@ -118,23 +115,6 @@ func TestLoad_DefaultValues(t *testing.T) {
 	}
 	if cfg.StreamingReadTimeout != 300*time.Second {
 		t.Errorf("StreamingReadTimeout = %v, want 300s", cfg.StreamingReadTimeout)
-	}
-
-	// Fake reasoning defaults
-	if !cfg.FakeReasoningEnabled {
-		t.Error("FakeReasoningEnabled = false, want true")
-	}
-	if cfg.FakeReasoningMaxTokens != 4000 {
-		t.Errorf("FakeReasoningMaxTokens = %d, want 4000", cfg.FakeReasoningMaxTokens)
-	}
-	if cfg.FakeReasoningHandling != "as_reasoning_content" {
-		t.Errorf("FakeReasoningHandling = %q, want %q", cfg.FakeReasoningHandling, "as_reasoning_content")
-	}
-	if cfg.FakeReasoningInitialBuffer != 20 {
-		t.Errorf("FakeReasoningInitialBuffer = %d, want 20", cfg.FakeReasoningInitialBuffer)
-	}
-	if len(cfg.FakeReasoningOpenTags) != 4 {
-		t.Errorf("FakeReasoningOpenTags len = %d, want 4", len(cfg.FakeReasoningOpenTags))
 	}
 
 	// Truncation default
@@ -818,29 +798,6 @@ func TestLoad_HiddenFromListCommaSeparated(t *testing.T) {
 	}
 	if cfg.HiddenFromList[1] != "internal-model" {
 		t.Errorf("HiddenFromList[1] = %q, want %q", cfg.HiddenFromList[1], "internal-model")
-	}
-}
-
-func TestLoad_FakeReasoningOpenTagsCommaSeparated(t *testing.T) {
-	clearConfigEnvVars(t)
-	setCredentialSource(t)
-
-	origArgs := os.Args
-	os.Args = []string{"gateway"}
-	defer func() { os.Args = origArgs }()
-
-	t.Setenv("FAKE_REASONING_OPEN_TAGS", "<custom1>, <custom2>")
-
-	cfg, err := Load()
-	if err != nil {
-		t.Fatalf("Load() returned unexpected error: %v", err)
-	}
-
-	if len(cfg.FakeReasoningOpenTags) != 2 {
-		t.Fatalf("FakeReasoningOpenTags len = %d, want 2", len(cfg.FakeReasoningOpenTags))
-	}
-	if cfg.FakeReasoningOpenTags[0] != "<custom1>" {
-		t.Errorf("FakeReasoningOpenTags[0] = %q, want %q", cfg.FakeReasoningOpenTags[0], "<custom1>")
 	}
 }
 

@@ -117,27 +117,15 @@ type StreamOptions struct {
 	// or tool-call event before raising a timeout. Zero disables the timeout.
 	FirstTokenTimeout time.Duration
 
-	// EnableThinkingParser controls whether the thinking FSM is active.
-	EnableThinkingParser bool
-
-	// ThinkingHandlingMode is the thinking parser handling mode.
+	// ThinkingHandlingMode controls formatting of native reasoning events.
 	ThinkingHandlingMode thinking.HandlingMode
-
-	// ThinkingOpenTags overrides the default set of opening tags.
-	ThinkingOpenTags []string
-
-	// ThinkingInitialBuffer overrides the initial buffer size.
-	ThinkingInitialBuffer int
 }
 
 // DefaultStreamOptions returns sensible defaults derived from a Config.
 func DefaultStreamOptions(cfg *config.Config) StreamOptions {
 	return StreamOptions{
-		FirstTokenTimeout:     cfg.FirstTokenTimeout,
-		EnableThinkingParser:  cfg.FakeReasoningEnabled,
-		ThinkingHandlingMode:  thinking.HandlingMode(cfg.FakeReasoningHandling),
-		ThinkingOpenTags:      cfg.FakeReasoningOpenTags,
-		ThinkingInitialBuffer: cfg.FakeReasoningInitialBuffer,
+		FirstTokenTimeout:    cfg.FirstTokenTimeout,
+		ThinkingHandlingMode: thinking.AsReasoningContent,
 	}
 }
 
@@ -146,7 +134,7 @@ func DefaultStreamOptions(cfg *config.Config) StreamOptions {
 // ---------------------------------------------------------------------------
 
 // ParseKiroStream reads raw bytes from r (typically an HTTP response body),
-// parses them through the AWS event stream parser and thinking FSM,
+// parses them through the AWS event stream parser,
 // accumulates tool calls, deduplicates them, and sends KiroEvent values on
 // the returned channel. The channel is closed when the stream ends or an
 // error occurs.
@@ -220,17 +208,6 @@ func toolCallSignature(name, arguments string) string {
 // parseKiroStreamInternal contains the actual parsing logic. It runs inside
 // the goroutine spawned by ParseKiroStream.
 func parseKiroStreamInternal(ctx context.Context, r io.Reader, opts StreamOptions, ch chan<- KiroEvent) {
-	// Initialise thinking parser if enabled.
-	var thinkingParser *thinking.Parser
-	if opts.EnableThinkingParser {
-		thinkingParser = thinking.NewParser(
-			opts.ThinkingHandlingMode,
-			opts.ThinkingOpenTags,
-			opts.ThinkingInitialBuffer,
-		)
-		log.Debug().Str("mode", string(opts.ThinkingHandlingMode)).Msg("Thinking parser initialised")
-	}
-
 	// Tool call accumulation state.
 	type toolCallState struct {
 		id        string
@@ -367,43 +344,12 @@ func parseKiroStreamInternal(ctx context.Context, r io.Reader, opts StreamOption
 			for _, evt := range events {
 				switch evt.Type {
 				case parser.EventContent:
-					if thinkingParser != nil {
-						result := thinkingParser.ProcessChunk(evt.Content)
-						if result.ThinkingContent != "" {
-							if !send(ctx, ch, KiroEvent{
-								Type:            EventTypeThinking,
-								ThinkingContent: result.ThinkingContent,
-							}) {
-								return
-							}
-							if !firstTokenReceived {
-								firstTokenReceived = true
-								firstTokenCancel() // Cancel timeout early.
-							}
-						}
-						if result.RegularContent != "" {
-							if !send(ctx, ch, KiroEvent{
-								Type:    EventTypeContent,
-								Content: result.RegularContent,
-							}) {
-								return
-							}
-							if !firstTokenReceived {
-								firstTokenReceived = true
-								firstTokenCancel() // Cancel timeout early.
-							}
-						}
-					} else {
-						if !send(ctx, ch, KiroEvent{
-							Type:    EventTypeContent,
-							Content: evt.Content,
-						}) {
-							return
-						}
-						if !firstTokenReceived {
-							firstTokenReceived = true
-							firstTokenCancel() // Cancel timeout early.
-						}
+					if !send(ctx, ch, KiroEvent{Type: EventTypeContent, Content: evt.Content}) {
+						return
+					}
+					if !firstTokenReceived {
+						firstTokenReceived = true
+						firstTokenCancel()
 					}
 
 				case parser.EventToolStart:
@@ -509,23 +455,6 @@ func parseKiroStreamInternal(ctx context.Context, r io.Reader, opts StreamOption
 			},
 		}) {
 			return
-		}
-	}
-
-	// Finalize thinking parser.
-	if thinkingParser != nil {
-		final := thinkingParser.Finalize()
-		if final.ThinkingContent != "" {
-			send(ctx, ch, KiroEvent{
-				Type:            EventTypeThinking,
-				ThinkingContent: final.ThinkingContent,
-			})
-		}
-		if final.RegularContent != "" {
-			send(ctx, ch, KiroEvent{
-				Type:    EventTypeContent,
-				Content: final.RegularContent,
-			})
 		}
 	}
 

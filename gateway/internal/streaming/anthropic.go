@@ -476,8 +476,7 @@ func StreamToAnthropic(w http.ResponseWriter, events <-chan KiroEvent, opts Anth
 
 // generateThinkingSignature returns a placeholder signature for thinking
 // content blocks. In the real Anthropic API this is a cryptographic
-// signature; since we use fake reasoning via tag injection, we generate
-// a placeholder.
+// signature; the gateway uses a placeholder.
 func generateThinkingSignature() string {
 	return "sig_" + uuid.New().String()[:32]
 }

@@ -14,8 +14,6 @@ import (
 
 func openaiTestCfg() *config.Config {
 	return &config.Config{
-		FakeReasoningEnabled:     false,
-		FakeReasoningMaxTokens:   4000,
 		TruncationRecovery:       false,
 		ToolDescriptionMaxLength: 10000,
 	}

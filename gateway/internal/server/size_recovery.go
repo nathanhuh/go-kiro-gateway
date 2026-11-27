@@ -48,7 +48,6 @@ type sizeRecoveryParams struct {
 	ModelID        string
 	ConversationID string
 	ProfileARN     string
-	InjectThinking bool
 	Thinking       *converter.ThinkingConfig
 
 	// Fields needed to send the request.
@@ -135,7 +134,6 @@ func (s *Server) completeWithSizeRecovery(
 			Tools:          p.Tools,
 			ConversationID: p.ConversationID,
 			ProfileARN:     p.ProfileARN,
-			InjectThinking: p.InjectThinking,
 			Thinking:       p.Thinking,
 			Cfg:            s.config,
 		})

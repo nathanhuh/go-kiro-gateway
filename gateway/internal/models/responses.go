@@ -97,7 +97,7 @@ type ResponsesTool struct {
 
 // ReasoningConfig controls the model's internal reasoning behaviour.
 // The gateway accepts this field but does not forward it to Kiro — thinking
-// is controlled by FAKE_REASONING settings instead.
+// is not mapped to an upstream reasoning control.
 type ReasoningConfig struct {
 	Effort  string `json:"effort,omitempty"`  // "low", "medium", "high"
 	Summary string `json:"summary,omitempty"` // "auto", "concise", "detailed"

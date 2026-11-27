@@ -66,9 +66,6 @@ func newTestServerWithClient(t *testing.T, client *mockStreamingClient) *server.
 		Description:              "Test gateway description",
 		DebugMode:                "off",
 		TruncationRecovery:       true,
-		FakeReasoningEnabled:     false,
-		FakeReasoningMaxTokens:   8000,
-		FakeReasoningHandling:    "as_reasoning_content",
 		ToolDescriptionMaxLength: 10000,
 	}
 
@@ -436,9 +433,6 @@ func TestChatCompletions_TruncationRecovery_ToolResult(t *testing.T) {
 		Description:              "Test gateway description",
 		DebugMode:                "off",
 		TruncationRecovery:       true,
-		FakeReasoningEnabled:     false,
-		FakeReasoningMaxTokens:   8000,
-		FakeReasoningHandling:    "as_reasoning_content",
 		ToolDescriptionMaxLength: 10000,
 	}
 
@@ -520,7 +514,6 @@ func TestListModels_SameResultRegardlessOfOpenAIAPIMode(t *testing.T) {
 			ProxyAPIKey:              "test-key",
 			Version:                  "test",
 			DebugMode:                "off",
-			FakeReasoningHandling:    "as_reasoning_content",
 			ToolDescriptionMaxLength: 10000,
 			OpenAIAPIMode:            mode,
 		})

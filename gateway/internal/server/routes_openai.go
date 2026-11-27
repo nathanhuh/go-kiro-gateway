@@ -137,7 +137,6 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		Tools:          converted.Tools,
 		ConversationID: conversationID,
 		ProfileARN:     profileARN,
-		InjectThinking: true,
 		Cfg:            s.config,
 	}); err != nil {
 		log.Error().Err(err).Msg("Payload build error")
@@ -168,7 +167,6 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		ModelID:        modelID,
 		ConversationID: conversationID,
 		ProfileARN:     profileARN,
-		InjectThinking: true,
 		Model:          req.Model,
 		KiroURL:        kiroURL,
 		Stream:         req.Stream,

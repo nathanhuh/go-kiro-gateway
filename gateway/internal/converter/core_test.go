@@ -14,8 +14,6 @@ import (
 // testCfg returns a Config with sensible defaults for testing.
 func testCfg() *config.Config {
 	return &config.Config{
-		FakeReasoningEnabled:     true,
-		FakeReasoningMaxTokens:   4000,
 		TruncationRecovery:       true,
 		ToolDescriptionMaxLength: 10000,
 	}
@@ -275,46 +273,6 @@ func TestConvertImagesToKiroFormat_Nil(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Thinking tags
 // ---------------------------------------------------------------------------
-
-func TestInjectThinkingTags_Enabled(t *testing.T) {
-	cfg := testCfg()
-	result := injectThinkingTags("Hello", cfg)
-	if !strings.Contains(result, "<thinking_mode>enabled</thinking_mode>") {
-		t.Fatal("expected thinking_mode tag")
-	}
-	if !strings.Contains(result, "<max_thinking_length>4000</max_thinking_length>") {
-		t.Fatal("expected max_thinking_length tag")
-	}
-	if !strings.HasSuffix(result, "Hello") {
-		t.Fatal("expected original content at end")
-	}
-}
-
-func TestInjectThinkingTags_Disabled(t *testing.T) {
-	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
-	result := injectThinkingTags("Hello", cfg)
-	if result != "Hello" {
-		t.Fatal("expected unchanged content when disabled")
-	}
-}
-
-func TestGetThinkingSystemPromptAddition_Enabled(t *testing.T) {
-	cfg := testCfg()
-	result := getThinkingSystemPromptAddition(cfg)
-	if !strings.Contains(result, "Extended Thinking Mode") {
-		t.Fatal("expected thinking mode text")
-	}
-}
-
-func TestGetThinkingSystemPromptAddition_Disabled(t *testing.T) {
-	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
-	result := getThinkingSystemPromptAddition(cfg)
-	if result != "" {
-		t.Fatal("expected empty string when disabled")
-	}
-}
 
 func TestGetTruncationRecoverySystemAddition_Enabled(t *testing.T) {
 	cfg := testCfg()
@@ -756,7 +714,6 @@ func TestToolResultsToText(t *testing.T) {
 
 func TestBuildKiroPayload_BasicConversation(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false // simplify for this test
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages: []UnifiedMessage{
@@ -768,7 +725,6 @@ func TestBuildKiroPayload_BasicConversation(t *testing.T) {
 		ModelID:        "claude-sonnet-4",
 		ConversationID: "conv-123",
 		ProfileARN:     "arn:aws:test",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -811,13 +767,11 @@ func TestBuildKiroPayload_BasicConversation(t *testing.T) {
 
 func TestBuildKiroPayload_NoProfileARN(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages:       []UnifiedMessage{{Role: "user", Content: "hi"}},
 		ConversationID: "c1",
 		ProfileARN:     "",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -830,7 +784,6 @@ func TestBuildKiroPayload_NoProfileARN(t *testing.T) {
 
 func TestBuildKiroPayload_WithTools(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages: []UnifiedMessage{{Role: "user", Content: "check weather"}},
@@ -838,7 +791,6 @@ func TestBuildKiroPayload_WithTools(t *testing.T) {
 			{Name: "get_weather", Description: "Get weather", InputSchema: map[string]any{"type": "object"}},
 		},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -857,7 +809,6 @@ func TestBuildKiroPayload_WithTools(t *testing.T) {
 
 func TestBuildKiroPayload_StripsToolsWhenNoDefined(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages: []UnifiedMessage{
@@ -876,7 +827,6 @@ func TestBuildKiroPayload_StripsToolsWhenNoDefined(t *testing.T) {
 		},
 		Tools:          nil, // no tools defined
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -900,36 +850,26 @@ func TestBuildKiroPayload_StripsToolsWhenNoDefined(t *testing.T) {
 	}
 }
 
-func TestBuildKiroPayload_ThinkingInjection(t *testing.T) {
+func TestBuildKiroPayload_DoesNotInjectReasoningInstructions(t *testing.T) {
 	cfg := testCfg()
-
-	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
-		Messages:       []UnifiedMessage{{Role: "user", Content: "Hello"}},
-		ConversationID: "c1",
-		InjectThinking: true,
-		Cfg:            cfg,
-	})
+	cfg.TruncationRecovery = false
+	result, err := BuildKiroPayload(BuildKiroPayloadOptions{Messages: []UnifiedMessage{{Role: "user", Content: "Hello"}}, SystemPrompt: "Client instruction", ConversationID: "c1", Cfg: cfg})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-
-	convState := result.Payload["conversationState"].(map[string]any)
-	currentMsg := convState["currentMessage"].(map[string]any)
-	userInput := currentMsg["userInputMessage"].(map[string]any)
-	content := userInput["content"].(string)
-	if !strings.Contains(content, "<thinking_mode>enabled</thinking_mode>") {
-		t.Fatal("expected thinking tags in content")
+	state := result.Payload["conversationState"].(map[string]any)
+	current := state["currentMessage"].(map[string]any)["userInputMessage"].(map[string]any)
+	if got := current["content"]; got != "Client instruction\n\nHello" {
+		t.Fatalf("content = %q", got)
 	}
 }
 
 func TestBuildKiroPayload_NativeThinkingConfig(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages:       []UnifiedMessage{{Role: "user", Content: "Hello"}},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Thinking: &ThinkingConfig{
 			Type:         "enabled",
 			BudgetTokens: 10000,
@@ -958,12 +898,10 @@ func TestBuildKiroPayload_NativeThinkingConfig(t *testing.T) {
 
 func TestBuildKiroPayload_NativeThinkingConfigDisabled(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages:       []UnifiedMessage{{Role: "user", Content: "Hello"}},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Thinking: &ThinkingConfig{
 			Type: "disabled",
 		},
@@ -984,13 +922,11 @@ func TestBuildKiroPayload_NativeThinkingConfigDisabled(t *testing.T) {
 
 func TestBuildKiroPayload_SystemPromptNoHistory(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages:       []UnifiedMessage{{Role: "user", Content: "Hello"}},
 		SystemPrompt:   "Be helpful.",
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -1008,7 +944,6 @@ func TestBuildKiroPayload_SystemPromptNoHistory(t *testing.T) {
 
 func TestBuildKiroPayload_AssistantLastMessage(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages: []UnifiedMessage{
@@ -1016,7 +951,6 @@ func TestBuildKiroPayload_AssistantLastMessage(t *testing.T) {
 			{Role: "assistant", Content: "I was saying..."},
 		},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -1052,7 +986,6 @@ func TestBuildKiroPayload_EmptyMessages(t *testing.T) {
 
 func TestBuildKiroPayload_WithImages(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
 		Messages: []UnifiedMessage{
@@ -1063,7 +996,6 @@ func TestBuildKiroPayload_WithImages(t *testing.T) {
 			},
 		},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
@@ -1084,7 +1016,6 @@ func TestBuildKiroPayload_WithImages(t *testing.T) {
 
 func TestBuildKiroPayload_ToolDocumentation(t *testing.T) {
 	cfg := testCfg()
-	cfg.FakeReasoningEnabled = false
 
 	longDesc := strings.Repeat("x", 10001)
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{
@@ -1093,7 +1024,6 @@ func TestBuildKiroPayload_ToolDocumentation(t *testing.T) {
 			{Name: "big_tool", Description: longDesc, InputSchema: map[string]any{"type": "object"}},
 		},
 		ConversationID: "c1",
-		InjectThinking: false,
 		Cfg:            cfg,
 	})
 	if err != nil {
