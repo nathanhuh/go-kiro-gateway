@@ -391,48 +391,12 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 			}
 
 		case EventTypeError:
-			log.Error().Err(event.Error).Msg("Kiro API error during Responses API streaming — sending clean termination")
-			// Close any open message item.
-			if messageItemIndex >= 0 {
-				writeResponsesEvent(w, flusher, "response.output_text.delta", map[string]any{
-					"type":          "response.output_text.delta",
-					"item_index":    messageItemIndex,
-					"content_index": 0,
-					"delta":         fmt.Sprintf("\n\n[Gateway error: %v]", event.Error),
-				})
-				writeResponsesEvent(w, flusher, "response.output_text.done", map[string]any{
-					"type":          "response.output_text.done",
-					"item_index":    messageItemIndex,
-					"content_index": 0,
-					"text":          fullContent.String() + fmt.Sprintf("\n\n[Gateway error: %v]", event.Error),
-				})
-				writeResponsesEvent(w, flusher, "response.output_item.done", map[string]any{
-					"type":         "response.output_item.done",
-					"output_index": messageItemIndex,
-					"item": map[string]any{
-						"type":    "message",
-						"id":      messageItemID,
-						"role":    "assistant",
-						"status":  "completed",
-						"content": buildOutputContentArray(fullContent.String() + fmt.Sprintf("\n\n[Gateway error: %v]", event.Error)),
-					},
-				})
-			}
-			// Emit response.completed so the client gets a clean termination.
-			writeResponsesEvent(w, flusher, "response.completed", map[string]any{
-				"type": "response.completed",
-				"response": map[string]any{
-					"id":         responseID,
-					"object":     "response",
-					"created_at": createdAt,
-					"model":      opts.Model,
-					"status":     "completed",
-					"output":     []any{},
-					"usage": map[string]any{
-						"input_tokens":  0,
-						"output_tokens": 0,
-						"total_tokens":  0,
-					},
+			log.Error().Err(event.Error).Msg("Kiro API error during Responses streaming")
+			writeResponsesEvent(w, flusher, "response.failed", map[string]any{
+				"type": "response.failed", "response": map[string]any{
+					"id": responseID, "object": "response", "created_at": createdAt,
+					"model": opts.Model, "status": "failed", "output": []any{},
+					"error": map[string]any{"code": "server_error", "message": event.Error.Error()},
 				},
 			})
 			return nil

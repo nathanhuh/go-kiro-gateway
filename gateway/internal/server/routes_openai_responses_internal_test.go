@@ -1,8 +1,13 @@
 package server
 
 import (
+	"errors"
+	"github.com/chasedputnam/go-kiro-gateway/gateway/internal/streaming"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chasedputnam/go-kiro-gateway/gateway/internal/truncation"
 )
@@ -38,5 +43,20 @@ func TestApplyResponsesTruncationRecovery_CustomAndArrayOutputs(t *testing.T) {
 	}
 	if !strings.Contains(customOutput, truncation.TruncationToolResultNotice) || !strings.Contains(customOutput, "custom result") {
 		t.Fatalf("custom output was not preserved with notice: %q", customOutput)
+	}
+}
+
+func TestResponsesNonStreamingUpstreamFailure(t *testing.T) {
+	events := make(chan streaming.KiroEvent, 1)
+	events <- streaming.KiroEvent{Type: streaming.EventTypeError, Error: errors.New("filtered")}
+	close(events)
+	rec := httptest.NewRecorder()
+	srv := &Server{}
+	srv.handleResponsesNonStreaming(rec, events, "test", 0, 0, streaming.StreamOptions{}, nil, time.Now())
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "filtered") {
+		t.Fatalf("missing upstream failure: %s", rec.Body.String())
 	}
 }

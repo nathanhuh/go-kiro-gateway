@@ -24,6 +24,7 @@ import (
 // stream. It is the intermediate representation used to build format-specific
 // (OpenAI or Anthropic) non-streaming JSON responses.
 type CollectedResponse struct {
+	Error error
 	// Content is the accumulated text content.
 	Content string
 
@@ -79,8 +80,7 @@ func CollectFullResponse(events <-chan KiroEvent) *CollectedResponse {
 			}
 
 		case EventTypeError:
-			// Errors in non-streaming mode are typically handled by the caller.
-			// We stop collecting.
+			resp.Error = event.Error
 			return resp
 
 		case EventTypeDone:

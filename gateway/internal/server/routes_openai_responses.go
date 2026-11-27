@@ -240,7 +240,7 @@ func (s *Server) handleResponsesStreaming(
 		Str("method", "POST").
 		Str("path", "/v1/responses").
 		Dur("duration", duration).
-		Msg("HTTP 200 - POST /v1/responses (streaming) - completed")
+		Msg("HTTP 200 - POST /v1/responses (streaming) - stream ended")
 
 	s.debugLogger.DiscardBuffers()
 }
@@ -258,6 +258,10 @@ func (s *Server) handleResponsesNonStreaming(
 	start time.Time,
 ) {
 	collected := streaming.CollectFullResponse(events)
+	if collected.Error != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]any{"type": "server_error", "message": collected.Error.Error()}})
+		return
+	}
 
 	responsesResp := streaming.BuildResponsesResponse(collected, streaming.ResponsesNonStreamOptions{
 		Model:           model,

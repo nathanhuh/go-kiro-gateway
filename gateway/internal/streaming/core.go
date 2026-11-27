@@ -343,6 +343,10 @@ func parseKiroStreamInternal(ctx context.Context, r io.Reader, opts StreamOption
 
 			for _, evt := range events {
 				switch evt.Type {
+				case parser.EventContentFiltered:
+					send(ctx, ch, KiroEvent{Type: EventTypeError, Error: fmt.Errorf("Kiro filtered the response (CONTENT_FILTERED)")})
+					return
+
 				case parser.EventContent:
 					if !send(ctx, ch, KiroEvent{Type: EventTypeContent, Content: evt.Content}) {
 						return

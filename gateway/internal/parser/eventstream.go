@@ -15,16 +15,20 @@
 // content events and detects truncated tool call arguments.
 package parser
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Event type constants identify the kind of each parsed event.
 const (
-	EventContent      = "content"
-	EventToolStart    = "tool_start"
-	EventToolInput    = "tool_input"
-	EventToolStop     = "tool_stop"
-	EventUsage        = "usage"
-	EventContextUsage = "context_usage"
+	EventContentFiltered = "content_filtered"
+	EventContent         = "content"
+	EventToolStart       = "tool_start"
+	EventToolInput       = "tool_input"
+	EventToolStop        = "tool_stop"
+	EventUsage           = "usage"
+	EventContextUsage    = "context_usage"
 )
 
 // KiroStreamEvent represents a single parsed event from the Kiro API
@@ -62,6 +66,8 @@ type eventPattern struct {
 // by specificity. The parser finds the earliest match in the buffer
 // on each iteration.
 var knownPatterns = []eventPattern{
+	{`{"stopDetails":`, EventContentFiltered},
+	{`{"stopReason":`, EventContentFiltered},
 	{`{"content":`, EventContent},
 	{`{"name":`, EventToolStart},
 	{`{"input":`, EventToolInput},
@@ -100,6 +106,14 @@ func ParseEventStream(data []byte) ([]KiroStreamEvent, []byte) {
 		}
 
 		if earliestPos == -1 {
+			// Preserve a partial known prefix across read boundaries.
+			for n := len(text); n > 0; n-- {
+				for _, p := range knownPatterns {
+					if n < len(p.prefix) && strings.HasSuffix(text, p.prefix[:n]) {
+						return events, []byte(text[len(text)-n:])
+					}
+				}
+			}
 			break
 		}
 
@@ -244,6 +258,13 @@ func diagnoseJSONTruncation(s string) TruncationInfo {
 // be skipped (e.g., followupPrompt content).
 func processRawEvent(raw map[string]json.RawMessage, eventType string) *KiroStreamEvent {
 	switch eventType {
+	case EventContentFiltered:
+		var reason string
+		_ = json.Unmarshal(raw["stopReason"], &reason)
+		if reason == "CONTENT_FILTERED" {
+			return &KiroStreamEvent{Type: EventContentFiltered}
+		}
+		return nil
 	case EventContent:
 		return processContentEvent(raw)
 	case EventToolStart:

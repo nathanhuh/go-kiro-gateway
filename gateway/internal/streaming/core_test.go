@@ -624,3 +624,15 @@ func filterByType(events []KiroEvent, typ string) []KiroEvent {
 	}
 	return filtered
 }
+
+func TestParseKiroStream_ContentFilteredIsError(t *testing.T) {
+	raw := `{"stopDetails":{"refusal":{"category":"REASONING_EXTRACTION"}},"stopReason":"CONTENT_FILTERED"}`
+	events := collectEvents(ParseKiroStream(context.Background(), strings.NewReader(raw), defaultOpts()))
+	failures := filterByType(events, EventTypeError)
+	if len(failures) != 1 || failures[0].Error == nil || !strings.Contains(failures[0].Error.Error(), "CONTENT_FILTERED") {
+		t.Fatalf("expected filter error, got %+v", events)
+	}
+	if len(filterByType(events, EventTypeDone)) != 0 {
+		t.Fatalf("filtered response must not be done: %+v", events)
+	}
+}

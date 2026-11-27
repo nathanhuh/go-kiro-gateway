@@ -596,3 +596,30 @@ func TestParseEventStream_ReturnsRemainderOnIncompleteJSON(t *testing.T) {
 		t.Errorf("expected empty remainder, got %q", remaining2)
 	}
 }
+
+func TestParseEventStream_ContentFiltered(t *testing.T) {
+	raw := []byte(`{"stopDetails":{"refusal":{"category":"REASONING_EXTRACTION"}},"stopReason":"CONTENT_FILTERED"}`)
+	events, _ := ParseEventStream(raw)
+	if len(events) != 1 || events[0].Type != "content_filtered" {
+		t.Fatalf("expected filtered event, got %#v", events)
+	}
+}
+
+func TestParseEventStream_FilterAcrossEveryPrefixSplit(t *testing.T) {
+	raw := []byte(`{"stopDetails":{"refusal":{"category":"REASONING_EXTRACTION"}},"stopReason":"CONTENT_FILTERED"}`)
+	for i := 1; i < len(raw); i++ {
+		first, remaining := ParseEventStream(raw[:i])
+		second, _ := ParseEventStream(append(remaining, raw[i:]...))
+		events := append(first, second...)
+		if len(events) != 1 || events[0].Type != "content_filtered" {
+			t.Fatalf("split %d: got %#v", i, events)
+		}
+	}
+}
+
+func TestParseEventStream_NormalStopIsNotFiltered(t *testing.T) {
+	events, _ := ParseEventStream([]byte(`{"stopReason":"END_TURN"}`))
+	if len(events) != 0 {
+		t.Fatalf("normal stop was treated as a filter: %#v", events)
+	}
+}

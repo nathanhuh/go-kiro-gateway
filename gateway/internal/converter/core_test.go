@@ -274,23 +274,6 @@ func TestConvertImagesToKiroFormat_Nil(t *testing.T) {
 // Thinking tags
 // ---------------------------------------------------------------------------
 
-func TestGetTruncationRecoverySystemAddition_Enabled(t *testing.T) {
-	cfg := testCfg()
-	result := getTruncationRecoverySystemAddition(cfg)
-	if !strings.Contains(result, "Output Truncation Handling") {
-		t.Fatal("expected truncation text")
-	}
-}
-
-func TestGetTruncationRecoverySystemAddition_Disabled(t *testing.T) {
-	cfg := testCfg()
-	cfg.TruncationRecovery = false
-	result := getTruncationRecoverySystemAddition(cfg)
-	if result != "" {
-		t.Fatal("expected empty string when disabled")
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Tool content stripping
 // ---------------------------------------------------------------------------
@@ -852,7 +835,7 @@ func TestBuildKiroPayload_StripsToolsWhenNoDefined(t *testing.T) {
 
 func TestBuildKiroPayload_DoesNotInjectReasoningInstructions(t *testing.T) {
 	cfg := testCfg()
-	cfg.TruncationRecovery = false
+	cfg.TruncationRecovery = true
 	result, err := BuildKiroPayload(BuildKiroPayloadOptions{Messages: []UnifiedMessage{{Role: "user", Content: "Hello"}}, SystemPrompt: "Client instruction", ConversationID: "c1", Cfg: cfg})
 	if err != nil {
 		t.Fatal(err)

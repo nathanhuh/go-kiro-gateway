@@ -565,7 +565,7 @@ func TestStreamToResponses_ReasoningBeforeTextInCompleted(t *testing.T) {
 	}
 }
 
-func TestStreamToResponses_ErrorEventInjectsNoticeAndCompletes(t *testing.T) {
+func TestStreamToResponses_ErrorEventFails(t *testing.T) {
 	events := feedEvents(
 		KiroEvent{Type: EventTypeContent, Content: "partial"},
 		KiroEvent{Type: EventTypeError, Error: errors.New("upstream timeout")},
@@ -576,13 +576,13 @@ func TestStreamToResponses_ErrorEventInjectsNoticeAndCompletes(t *testing.T) {
 	body := rec.Body.String()
 	parsed := parseResponsesSSE(body)
 
-	// Must still end with response.completed.
+	// A failed upstream stream must not appear successful.
 	if len(parsed) == 0 {
 		t.Fatal("no events")
 	}
 	last := parsed[len(parsed)-1]
-	if last.EventType != "response.completed" {
-		t.Errorf("last event after error = %q, want response.completed", last.EventType)
+	if last.EventType != "response.failed" {
+		t.Errorf("last event after error = %q, want response.failed", last.EventType)
 	}
 }
 
