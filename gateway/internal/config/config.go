@@ -115,7 +115,7 @@ func Load() (*Config, error) {
 	cfg.Host = envStr("SERVER_HOST", "0.0.0.0")
 	cfg.Port = envInt("SERVER_PORT", 8000)
 
-	cfg.ProxyAPIKey = envStr("PROXY_API_KEY", "my-super-secret-password-123")
+	cfg.ProxyAPIKey = envStr("PROXY_API_KEY", "")
 	cfg.RefreshToken = envStr("REFRESH_TOKEN", "")
 	cfg.ProfileARN = envStr("PROFILE_ARN", "")
 	cfg.Region = envStr("KIRO_REGION", "us-east-1")
@@ -224,6 +224,10 @@ func applyCLIFlags(cfg *Config) {
 // validate checks that the configuration has at least one credential source.
 // In ACP mode, credential fields are optional since the CLI manages auth.
 func validate(cfg *Config) error {
+	if strings.TrimSpace(cfg.ProxyAPIKey) == "" {
+		return fmt.Errorf("PROXY_API_KEY must be set to a private gateway key")
+	}
+
 	if cfg.BackendMode == "acp" {
 		return nil
 	}

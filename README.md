@@ -2,9 +2,6 @@
 
 **An API gateway proxy for the AWS Kiro Service (Amazon Q Developer / AWS CodeWhisperer)**
 
-<img width="704" alt="go-kiro-gateway-repo-image" src="https://github.com/user-attachments/assets/01380e04-345e-4fc9-b2c4-ec371d01896b" />
-
-[![Release](https://img.shields.io/github/v/release/chasedputnam/go-kiro-gateway)](https://github.com/chasedputnam/go-kiro-gateway/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Go 1.25+](https://img.shields.io/badge/Go-1.25+-00ADD8.svg)](https://go.dev/dl/)
 [![chi](https://img.shields.io/badge/chi-v5-00ADD8.svg)](https://github.com/go-chi/chi)
@@ -95,7 +92,6 @@ Model availability and Responses API tool-call compatibility depend on the Kiro 
 ## Quick Start
 
 **Choose your deployment method:**
-- **Pre-built Binary** - Fastest, no dependencies
 - **Build from Source** - Full control, requires Go 1.25+
 - **Docker** - Isolated environment, easy deployment → [jump to Docker](#-docker-deployment)
 
@@ -105,44 +101,11 @@ Model availability and Responses API tool-call compatibility depend on the Kiro 
   - [Kiro IDE](https://kiro.dev/) with logged in account, OR
   - [Kiro CLI](https://kiro.dev/cli/) with AWS SSO (AWS IAM Identity Center, OIDC) - free Builder ID or corporate account
 
-### Installation (Pre-built Binary)
-
-Download the latest release for your platform from the [Releases](https://github.com/chasedputnam/go-kiro-gateway/releases) page, or use the commands below:
-
-**macOS (Apple Silicon):**
-```bash
-curl -L https://github.com/chasedputnam/go-kiro-gateway/releases/latest/download/go-kiro-gateway-darwin-arm64 -o go-kiro-gateway
-chmod +x go-kiro-gateway
-```
-
-**macOS (Intel):**
-```bash
-curl -L https://github.com/chasedputnam/go-kiro-gateway/releases/latest/download/go-kiro-gateway-darwin-amd64 -o go-kiro-gateway
-chmod +x go-kiro-gateway
-```
-
-**Linux (amd64):**
-```bash
-curl -L https://github.com/chasedputnam/go-kiro-gateway/releases/latest/download/go-kiro-gateway-linux-amd64 -o go-kiro-gateway
-chmod +x go-kiro-gateway
-```
-
-**Linux (arm64):**
-```bash
-curl -L https://github.com/chasedputnam/go-kiro-gateway/releases/latest/download/go-kiro-gateway-linux-arm64 -o go-kiro-gateway
-chmod +x go-kiro-gateway
-```
-
-**Windows (amd64):**
-```powershell
-curl -L https://github.com/chasedputnam/go-kiro-gateway/releases/latest/download/go-kiro-gateway-windows-amd64.exe -o go-kiro-gateway.exe
-```
-
 ### Installation (Build from Source)
 
 ```bash
 # Clone the repository (requires Git)
-git clone https://github.com/chasedputnam/go-kiro-gateway.git
+git clone https://github.com/nathanhuh/go-kiro-gateway.git
 cd go-kiro-gateway/gateway
 
 # Build the binary (requires Go 1.25+)
@@ -152,8 +115,8 @@ make build
 # go build -o kiro-gateway ./cmd/gateway
 
 # Configure (see Configuration section)
-cp ../.env.example ../.env
-# Edit .env with your credentials
+cp .env.example .env
+# Set PROXY_API_KEY and your Kiro credential source in .env
 
 # Start the server
 ./go-kiro-gateway
@@ -182,7 +145,7 @@ PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..."
 
 # Password to protect YOUR proxy server (make up any secure string)
 # You'll use this as api_key when connecting to your gateway
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 ```
 
 <details>
@@ -213,7 +176,7 @@ REFRESH_TOKEN="your_kiro_refresh_token"
 PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..."
 
 # Password to protect YOUR proxy server (make up any secure string)
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 
 # Optional
 KIRO_REGION="us-east-1"
@@ -230,7 +193,7 @@ KIRO_CREDS_FILE="~/.aws/sso/cache/your-sso-cache-file.json"
 PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..."
 
 # Password to protect YOUR proxy server
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 ```
 
 <details>
@@ -275,7 +238,7 @@ KIRO_CLI_DB_FILE="~/.local/share/kiro-cli/data.sqlite3"
 PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..."
 
 # Password to protect YOUR proxy server
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 ```
 
 <details>
@@ -344,7 +307,7 @@ BACKEND_MODE=acp
 # ACP_AGENT=""
 
 # Still required: protect your gateway with a password
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 ```
 
 Credential fields (`KIRO_CREDS_FILE`, `REFRESH_TOKEN`, `KIRO_CLI_DB_FILE`, `PROFILE_ARN`) are all optional and ignored in ACP mode.
@@ -382,27 +345,29 @@ When `BACKEND_MODE=acp` the gateway:
 ### Quick Start
 
 ```bash
-# Pull the latest image
-docker pull ghcr.io/chasedputnam/go-kiro-gateway:latest
+# Build the image from this fork (run from the repository root)
+docker build -t go-kiro-gateway:local .
 
 # Or run directly
 docker run -d \
   -p 8000:8000 \
-  -e PROXY_API_KEY="my-super-secret-password-123" \
+  -e PROXY_API_KEY="replace-with-a-private-random-key" \
   -e REFRESH_TOKEN="your_refresh_token" \
   -e PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..." \
   --name go-kiro-gateway \
-  ghcr.io/chasedputnam/go-kiro-gateway:latest
+  go-kiro-gateway:local
 ```
 
 ### Docker Compose
 
 ```bash
 # 1. Clone and configure
-git clone https://github.com/chasedputnam/go-kiro-gateway.git
+git clone https://github.com/nathanhuh/go-kiro-gateway.git
 cd go-kiro-gateway
 cp .env.example .env
-# Edit .env with your credentials
+# Edit .env with your credentials and a private PROXY_API_KEY
+# Export the same key for Compose variable interpolation
+export PROXY_API_KEY="<your-private-gateway-key>"
 
 # 2. Run with docker-compose (from the gateway/ directory)
 cd gateway
@@ -421,11 +386,11 @@ curl http://localhost:8000/health
 ```bash
 docker run -d \
   -p 8000:8000 \
-  -e PROXY_API_KEY="my-super-secret-password-123" \
+  -e PROXY_API_KEY="replace-with-a-private-random-key" \
   -e REFRESH_TOKEN="your_refresh_token" \
   -e PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..." \
   --name go-kiro-gateway \
-  ghcr.io/chasedputnam/go-kiro-gateway:latest
+  go-kiro-gateway:local
 ```
 
 </details>
@@ -439,10 +404,10 @@ docker run -d \
   -p 8000:8000 \
   -v ~/.aws/sso/cache:/home/kiro/.aws/sso/cache:ro \
   -e KIRO_CREDS_FILE=/home/kiro/.aws/sso/cache/kiro-auth-token.json \
-  -e PROXY_API_KEY="my-super-secret-password-123" \
+  -e PROXY_API_KEY="replace-with-a-private-random-key" \
   -e PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..." \
   --name go-kiro-gateway \
-  ghcr.io/chasedputnam/go-kiro-gateway:latest
+  go-kiro-gateway:local
 ```
 
 **Windows (PowerShell):**
@@ -451,10 +416,10 @@ docker run -d `
   -p 8000:8000 `
   -v ${HOME}/.aws/sso/cache:/home/kiro/.aws/sso/cache:ro `
   -e KIRO_CREDS_FILE=/home/kiro/.aws/sso/cache/kiro-auth-token.json `
-  -e PROXY_API_KEY="my-super-secret-password-123" `
+  -e PROXY_API_KEY="replace-with-a-private-random-key" `
   -e PROFILE_ARN="arn:aws:codewhisperer:us-east-1:..." `
   --name go-kiro-gateway `
-  ghcr.io/chasedputnam/go-kiro-gateway:latest
+  go-kiro-gateway:local
 ```
 
 </details>
@@ -463,7 +428,7 @@ docker run -d `
 <summary>Using .env File</summary>
 
 ```bash
-docker run -d -p 8000:8000 --env-file .env --name go-kiro-gateway ghcr.io/chasedputnam/go-kiro-gateway:latest
+docker run -d -p 8000:8000 --env-file .env --name go-kiro-gateway go-kiro-gateway:local
 ```
 
 </details>
@@ -495,7 +460,7 @@ cd gateway
 docker-compose logs -f      # View logs
 docker-compose restart      # Restart
 docker-compose down         # Stop
-docker-compose pull && docker-compose up -d  # Update
+docker-compose up -d --build  # Rebuild from this checkout
 ```
 
 <details>
@@ -578,7 +543,7 @@ Codex uses the OpenAI Responses API. Complete the [Quick Start](#quick-start) an
 
 ```env
 SERVER_HOST="127.0.0.1"
-PROXY_API_KEY="my-super-secret-password-123"
+PROXY_API_KEY="replace-with-a-private-random-key"
 OPENAI_API_MODE="responses"
 ```
 
@@ -589,13 +554,13 @@ Start the gateway and verify both its health and the models available to your Ki
 
 curl http://localhost:8000/health
 curl http://localhost:8000/v1/models \
-  -H "Authorization: Bearer my-super-secret-password-123"
+  -H "Authorization: Bearer replace-with-a-private-random-key"
 ```
 
 Expose the same proxy key to Codex under a dedicated environment variable:
 
 ```bash
-export KIRO_GATEWAY_API_KEY="my-super-secret-password-123"
+export KIRO_GATEWAY_API_KEY="replace-with-a-private-random-key"
 ```
 
 Then add the following to the Codex configuration file at `~/.codex/config.toml` (or `%USERPROFILE%\.codex\config.toml` on Windows):
@@ -621,7 +586,7 @@ Fully quit and reopen Codex after changing the configuration. The environment va
 Shell exports are not inherited when an app is launched from the macOS Dock. Set the key for the current macOS login session, then reopen Codex:
 
 ```bash
-launchctl setenv KIRO_GATEWAY_API_KEY "my-super-secret-password-123"
+launchctl setenv KIRO_GATEWAY_API_KEY "replace-with-a-private-random-key"
 ```
 
 Remove it from the macOS login session when it is no longer needed:
@@ -670,7 +635,7 @@ Example to insert into your Claude `settings.json` file:
 
 ```bash
 curl http://localhost:8000/v1/chat/completions \
-  -H "Authorization: Bearer my-super-secret-password-123" \
+  -H "Authorization: Bearer replace-with-a-private-random-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "claude-sonnet-4-5",
@@ -679,7 +644,7 @@ curl http://localhost:8000/v1/chat/completions \
   }'
 ```
 
-> **Note:** Replace `my-super-secret-password-123` with the `PROXY_API_KEY` you set in your `.env` file.
+> **Note:** Replace `replace-with-a-private-random-key` with the `PROXY_API_KEY` you set in your `.env` file.
 
 </details>
 
@@ -688,7 +653,7 @@ curl http://localhost:8000/v1/chat/completions \
 
 ```bash
 curl http://localhost:8000/v1/chat/completions \
-  -H "Authorization: Bearer my-super-secret-password-123" \
+  -H "Authorization: Bearer replace-with-a-private-random-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "claude-sonnet-4-5",
@@ -707,7 +672,7 @@ curl http://localhost:8000/v1/chat/completions \
 
 ```bash
 curl http://localhost:8000/v1/chat/completions \
-  -H "Authorization: Bearer my-super-secret-password-123" \
+  -H "Authorization: Bearer replace-with-a-private-random-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "claude-sonnet-4-5",
@@ -739,7 +704,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url="http://localhost:8000/v1",
-    api_key="my-super-secret-password-123"  # Your PROXY_API_KEY from .env
+    api_key="replace-with-a-private-random-key"  # Your PROXY_API_KEY from .env
 )
 
 response = client.chat.completions.create(
@@ -766,7 +731,7 @@ from langchain_openai import ChatOpenAI
 
 llm = ChatOpenAI(
     base_url="http://localhost:8000/v1",
-    api_key="my-super-secret-password-123",  # Your PROXY_API_KEY from .env
+    api_key="replace-with-a-private-random-key",  # Your PROXY_API_KEY from .env
     model="claude-sonnet-4-5"
 )
 
@@ -783,7 +748,7 @@ print(response.content)
 
 ```bash
 curl http://localhost:8000/v1/messages \
-  -H "x-api-key: my-super-secret-password-123" \
+  -H "x-api-key: replace-with-a-private-random-key" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
   -d '{
@@ -802,7 +767,7 @@ curl http://localhost:8000/v1/messages \
 
 ```bash
 curl http://localhost:8000/v1/messages \
-  -H "x-api-key: my-super-secret-password-123" \
+  -H "x-api-key: replace-with-a-private-random-key" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
   -d '{
@@ -822,7 +787,7 @@ curl http://localhost:8000/v1/messages \
 
 ```bash
 curl http://localhost:8000/v1/messages \
-  -H "x-api-key: my-super-secret-password-123" \
+  -H "x-api-key: replace-with-a-private-random-key" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
   -d '{
@@ -842,7 +807,7 @@ curl http://localhost:8000/v1/messages \
 import anthropic
 
 client = anthropic.Anthropic(
-    api_key="my-super-secret-password-123",  # Your PROXY_API_KEY from .env
+    api_key="replace-with-a-private-random-key",  # Your PROXY_API_KEY from .env
     base_url="http://localhost:8000"
 )
 

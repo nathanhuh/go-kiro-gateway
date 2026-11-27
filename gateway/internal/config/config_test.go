@@ -41,6 +41,7 @@ func clearConfigEnvVars(t *testing.T) {
 func setCredentialSource(t *testing.T) {
 	t.Helper()
 	t.Setenv("REFRESH_TOKEN", "test-token-abc")
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 }
 
 // ---------------------------------------------------------------------------
@@ -99,8 +100,8 @@ func TestLoad_DefaultValues(t *testing.T) {
 	}
 
 	// Auth defaults
-	if cfg.ProxyAPIKey != "my-super-secret-password-123" {
-		t.Errorf("ProxyAPIKey = %q, want default", cfg.ProxyAPIKey)
+	if cfg.ProxyAPIKey != "test-proxy-key" {
+		t.Errorf("ProxyAPIKey = %q, want configured key", cfg.ProxyAPIKey)
 	}
 	if cfg.Region != "us-east-1" {
 		t.Errorf("Region = %q, want %q", cfg.Region, "us-east-1")
@@ -261,6 +262,7 @@ func TestApplyCLIFlags_UnsetFlagsPreserveEnv(t *testing.T) {
 
 func TestLoad_DotEnvFileLoading(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 
 	// Create a temporary .env file in a temp directory and chdir there.
 	tmpDir := t.TempDir()
@@ -302,6 +304,7 @@ func TestLoad_DotEnvFileLoading(t *testing.T) {
 
 func TestLoad_RealEnvOverridesDotEnv(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 
 	// Create .env with one value, then set a real env var to override it.
 	tmpDir := t.TempDir()
@@ -338,6 +341,7 @@ func TestLoad_RealEnvOverridesDotEnv(t *testing.T) {
 
 func TestLoad_ValidationFailsWithNoCredentials(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 
 	origArgs := os.Args
 	os.Args = []string{"gateway"}
@@ -367,6 +371,7 @@ func TestLoad_ValidationFailsWithNoCredentials(t *testing.T) {
 
 func TestLoad_ValidationPassesWithCredsFile(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 	t.Setenv("KIRO_CREDS_FILE", "/path/to/creds.json")
 
 	origArgs := os.Args
@@ -384,6 +389,7 @@ func TestLoad_ValidationPassesWithCredsFile(t *testing.T) {
 
 func TestLoad_ValidationPassesWithRefreshToken(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 	t.Setenv("REFRESH_TOKEN", "some-token")
 
 	origArgs := os.Args
@@ -398,6 +404,7 @@ func TestLoad_ValidationPassesWithRefreshToken(t *testing.T) {
 
 func TestLoad_ValidationPassesWithCLIDBFile(t *testing.T) {
 	clearConfigEnvVars(t)
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 	t.Setenv("KIRO_CLI_DB_FILE", "/path/to/data.sqlite3")
 
 	origArgs := os.Args
@@ -866,6 +873,7 @@ func TestValidate_AllCredentialSources(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			tt.cfg.ProxyAPIKey = "test-proxy-key"
 			err := validate(&tt.cfg)
 			if tt.wantError && err == nil {
 				t.Error("validate() should return error")
@@ -885,6 +893,7 @@ func TestLoad_ACPMode_SkipsCredentialValidation(t *testing.T) {
 	clearConfigEnvVars(t)
 	// No credential source set — would fail in HTTP mode.
 	t.Setenv("BACKEND_MODE", "acp")
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 
 	origArgs := os.Args
 	os.Args = []string{"gateway"}
@@ -917,6 +926,7 @@ func TestLoad_HTTPMode_RequiresCredentials(t *testing.T) {
 func TestLoad_ACPMode_DefaultValues(t *testing.T) {
 	clearConfigEnvVars(t)
 	t.Setenv("BACKEND_MODE", "acp")
+	t.Setenv("PROXY_API_KEY", "test-proxy-key")
 	t.Setenv("KIRO_CLI_PATH", "/usr/local/bin/kiro-cli")
 	t.Setenv("ACP_AGENT", "my-agent")
 
@@ -973,7 +983,7 @@ func TestLoad_BackendMode_InvalidRejected(t *testing.T) {
 }
 
 func TestValidate_ACPMode_NoCredsRequired(t *testing.T) {
-	cfg := &Config{BackendMode: "acp"}
+	cfg := &Config{BackendMode: "acp", ProxyAPIKey: "test-proxy-key"}
 	if err := validate(cfg); err != nil {
 		t.Errorf("validate() in ACP mode should not require credentials, got: %v", err)
 	}
@@ -1065,5 +1075,16 @@ func TestLoad_OpenAIAPIMode_InvalidFallsBackToResponses(t *testing.T) {
 	}
 	if cfg.OpenAIAPIMode != "responses" {
 		t.Errorf("OpenAIAPIMode for invalid value = %q, want %q (fallback)", cfg.OpenAIAPIMode, "responses")
+	}
+}
+
+func TestValidateRequiresProxyKey(t *testing.T) {
+	for _, mode := range []string{"http", "acp"} {
+		for _, key := range []string{"", "   "} {
+			cfg := Config{BackendMode: mode, RefreshToken: "token", ProxyAPIKey: key}
+			if err := validate(&cfg); err == nil || !contains(err.Error(), "PROXY_API_KEY") {
+				t.Fatalf("mode %s key %q: expected key error, got %v", mode, key, err)
+			}
+		}
 	}
 }

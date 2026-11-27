@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   kiro-gateway:
     build:
@@ -16,7 +14,7 @@ services:
       - SERVER_PORT=8000
 
       # Required: Set your proxy API key
-      - PROXY_API_KEY=${PROXY_API_KEY:-my-super-secret-password-123}
+      - PROXY_API_KEY=${PROXY_API_KEY:?Set PROXY_API_KEY to a private gateway key}
 
       # Authentication (choose one method)
       # Option 1: Refresh token (env var)
