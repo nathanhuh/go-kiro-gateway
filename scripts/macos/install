@@ -1,0 +1,34 @@
+#!/bin/zsh
+set -euo pipefail
+umask 077
+script_dir="${0:A:h}"
+repo_dir="${script_dir:h:h}"
+config_dir="$HOME/.config/kiro-gateway"
+launch_file="$HOME/Library/LaunchAgents/dev.nathanhuh.kiro-gateway.plist"
+for command in go kiro-cli codex python3 openssl launchctl; do
+  if ! command -v "$command" >/dev/null; then print -u2 "Missing command: $command"; exit 1; fi
+done
+profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""
+if [[ -z "$profile" ]]; then print -u2 'Sign in to Kiro with IAM Identity Center first: kiro-cli login'; exit 1; fi
+for target in "$HOME/.local/bin/kiro-gateway" "$HOME/.local/bin/kiro-gateway-start" "$HOME/.local/bin/codex-kiro" "$launch_file" "$config_dir/key"; do
+  if [[ -e "$target" ]]; then print -u2 "Already exists: $target. Existing installation was left unchanged."; exit 1; fi
+done
+build_dir="$(mktemp -d "${TMPDIR:-/tmp}/kiro-gateway-build.XXXXXXXX")"
+trap 'rm -rf "$build_dir"' EXIT
+(cd "$repo_dir/gateway" && go build -o "$build_dir/kiro-gateway" ./cmd/gateway)
+mkdir -p "$HOME/.local/bin" "$config_dir" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs/kiro-gateway"
+chmod 700 "$config_dir"
+openssl rand -hex 32 > "$config_dir/key"
+chmod 600 "$config_dir/key"
+install -m 755 "$build_dir/kiro-gateway" "$HOME/.local/bin/kiro-gateway"
+install -m 755 "$script_dir/kiro-gateway-start" "$HOME/.local/bin/kiro-gateway-start"
+install -m 755 "$script_dir/codex-kiro" "$HOME/.local/bin/codex-kiro"
+python3 - "$launch_file" "$HOME" <<'PY'
+import plistlib, sys
+path, home = sys.argv[1:]
+service = {'Label': 'dev.nathanhuh.kiro-gateway', 'ProgramArguments': [home + '/.local/bin/kiro-gateway-start'], 'EnvironmentVariables': {'HOME': home}, 'RunAtLoad': True, 'KeepAlive': True, 'ThrottleInterval': 30, 'StandardOutPath': home + '/Library/Logs/kiro-gateway/stdout.log', 'StandardErrorPath': home + '/Library/Logs/kiro-gateway/stderr.log'}
+with open(path, 'wb') as f:
+    plistlib.dump(service, f)
+PY
+launchctl bootstrap "gui/$(id -u)" "$launch_file"
+print 'Installed. Ensure ~/.local/bin is in PATH, then run codex-kiro.'

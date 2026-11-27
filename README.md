@@ -64,6 +64,34 @@ This project is not affiliated with, endorsed by, or sponsored by Amazon Web Ser
 
 ---
 
+## macOS: run Codex with Kiro
+
+This optional setup runs the direct HTTP gateway as a per-user LaunchAgent and installs a `codex-kiro` command. It currently supports Kiro CLI **IAM Identity Center** sign-in; it reads the active profile from `kiro-cli whoami`. The gateway binds only to `127.0.0.1:18933`.
+
+Install Go 1.25+, Codex CLI and Kiro CLI, then sign in with `kiro-cli login`. Clone this repository and run:
+
+```sh
+./scripts/macos/install
+```
+
+Add `~/.local/bin` to your shell `PATH` if needed, then open a new shell and run:
+
+```sh
+codex-kiro
+```
+
+The default model is `claude-opus-5.5`. To override it for one session, use `codex-kiro -m claude-sonnet-4.6` or set `KIRO_CODEX_MODEL`. Normal Codex arguments are forwarded. The gateway creates a random local key at `~/.config/kiro-gateway/key` with owner-only permissions; do not share it. No credentials are stored in this repository or your shell configuration.
+
+The service starts at login. The gateway refreshes Kiro access tokens while its refresh token remains valid. If `kiro-cli whoami` reports no active profile, `codex-kiro` starts interactive login and restarts the service. You may need to complete browser authentication; a reported profile does not guarantee credentials are still valid. The launcher starts a stopped service and waits for `/health`, which does not prove upstream inference is available.
+
+The installer refuses to overwrite an existing installation or key. It builds a snapshot of this checkout; updating the repository does not automatically update the installed binary. Service logs are in `~/Library/Logs/kiro-gateway/`. Restart the service after changing credentials or its installed binary:
+
+```sh
+launchctl kickstart -k gui/$(id -u)/dev.nathanhuh.kiro-gateway
+```
+
+Model availability and Responses API tool-call compatibility depend on the Kiro account, model, gateway and Codex versions. Test a small task before relying on the integration.
+
 ## Quick Start
 
 **Choose your deployment method:**

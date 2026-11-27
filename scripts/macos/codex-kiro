@@ -1,0 +1,39 @@
+#!/bin/zsh
+set -euo pipefail
+key_file="$HOME/.config/kiro-gateway/key"
+service="gui/$(id -u)/dev.nathanhuh.kiro-gateway"
+if [[ ! -r "$key_file" ]]; then
+  print -u2 'Gateway key unavailable; run the macOS setup script.'
+  exit 1
+fi
+profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""
+logged_in=0
+if [[ -z "$profile" ]]; then
+  print -u2 'Kiro login is required; starting sign-in.'
+  kiro-cli login
+  profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""
+  if [[ -z "$profile" ]]; then
+    print -u2 'Kiro login did not provide an active IAM Identity Center profile.'
+    exit 1
+  fi
+  logged_in=1
+fi
+export KIRO_GATEWAY_API_KEY="$(<"$key_file")"
+if (( logged_in )); then
+  launchctl kickstart -k "$service"
+elif ! curl --silent --fail --max-time 2 http://127.0.0.1:18933/health >/dev/null; then
+  launchctl kickstart "$service"
+fi
+for attempt in {1..30}; do
+  if curl --silent --fail --max-time 2 http://127.0.0.1:18933/health >/dev/null; then
+    exec codex -m "${KIRO_CODEX_MODEL:-claude-opus-5.5}" \
+      -c 'model_provider="kiro"' \
+      -c 'model_providers.kiro.name="Kiro Gateway"' \
+      -c 'model_providers.kiro.base_url="http://127.0.0.1:18933/v1"' \
+      -c 'model_providers.kiro.env_key="KIRO_GATEWAY_API_KEY"' \
+      -c 'model_providers.kiro.wire_api="responses"' "$@"
+  fi
+  sleep 1
+done
+print -u2 'Gateway did not become healthy; check ~/Library/Logs/kiro-gateway/stderr.log.'
+exit 1

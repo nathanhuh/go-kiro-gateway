@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PROXY_API_KEY="$(<"$HOME/.config/kiro-gateway/key")"
+export KIRO_CLI_DB_FILE="$HOME/Library/Application Support/kiro-cli/data.sqlite3"
+export PROFILE_ARN="$(kiro-cli whoami | awk '/^arn:/{print; exit}')"
+if [[ -z "$PROFILE_ARN" ]]; then
+  print -u2 'Kiro profile unavailable; run kiro-cli login.'
+  exit 1
+fi
+export SERVER_HOST=127.0.0.1 SERVER_PORT=18933
+exec "$HOME/.local/bin/kiro-gateway"
