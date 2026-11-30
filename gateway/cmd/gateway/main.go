@@ -66,7 +66,11 @@ func run() error {
 	// 3. Initialize auth manager (skipped in ACP mode).
 	var authMgr auth.AuthManager
 	if cfg.BackendMode != "acp" {
-		authMgr, err = auth.NewAuthManager(cfg)
+		if cfg.AccountsFile != "" {
+			authMgr, err = auth.NewAccountPool(cfg)
+		} else {
+			authMgr, err = auth.NewAuthManager(cfg)
+		}
 		if err != nil {
 			return fmt.Errorf("auth: %w", err)
 		}

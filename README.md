@@ -949,3 +949,30 @@ See the [LICENSE](LICENSE) file for the full license text.
 ### Why AGPL-3.0?
 
 AGPL-3.0 ensures that improvements to this software benefit the entire community. If you modify this code base and deploy it as a service, you must share your improvements with your end users.
+
+### macOS: multiple Identity Center accounts
+
+The macOS account helper supports two preset Identity Center login URLs, both
+in `ap-northeast-2`. The Kiro API region remains separately configured; the
+SSO region does not change the API endpoint.
+
+```sh
+kiro-account login UCube
+kiro-account login Modoo
+```
+
+Each command launches Kiro CLI in an isolated home, signs in interactively,
+and writes an entry to `~/.config/kiro-gateway/accounts.json`. That directory
+contains credentials and must remain private. The gateway must be restarted
+after adding accounts. Entries are used in order; an explicit
+`MONTHLY_REQUEST_COUNT` rejection marks that account unavailable for one
+hour and retries with the next account. If all accounts are exhausted, the
+original quota error is returned. After an hour an account can be tried again;
+this does not predict the quota reset time. Ordinary 429 errors use the existing
+retry behavior. A stream already accepted by the upstream is not replayed.
+
+The account file may also be configured via `KIRO_ACCOUNTS_FILE`. Its entries
+have `name`, `db`, and `profile_arn` fields. Paths to SQLite databases may be
+absolute or relative to the account file. Without this file, the existing
+single-account configuration remains in use. A failed login can leave an
+account directory for inspection; the helper refuses to overwrite it.

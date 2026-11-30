@@ -1,0 +1,53 @@
+#!/bin/zsh
+set -euo pipefail
+umask 077
+root="${KIRO_ACCOUNT_DIR:-$HOME/.config/kiro-gateway}"
+cli="${KIRO_CLI_PATH:-$HOME/.local/bin/kiro-cli}"
+case "${1:-}" in
+  login)
+    name="${2:-}"
+    case "$name" in
+      UCube) start_url="https://d-9b6725f2a3.awsapps.com/start" ;;
+      Modoo) start_url="https://lgu.awsapps.com/start" ;;
+      *) print -u2 'Usage: kiro-account login UCube|Modoo'; exit 2 ;;
+    esac
+    account_dir="$root/accounts/$name"
+    if [[ -e "$account_dir" ]]; then
+      print -u2 "Account already exists: $account_dir. Move it aside before signing in again; do not replace an active account."
+      exit 1
+    fi
+    mkdir -p "$account_dir/home"
+    chmod 700 "$root" "$root/accounts" "$account_dir" "$account_dir/home"
+    account_home="$account_dir/home"
+    print "Signing in to $name in an isolated Kiro CLI home."
+    env HOME="$account_home" XDG_DATA_HOME="$account_home/.local/share" XDG_CONFIG_HOME="$account_home/.config" "$cli" login --license pro --identity-provider "$start_url" --region ap-northeast-2
+    profile="$(env HOME="$account_home" XDG_DATA_HOME="$account_home/.local/share" XDG_CONFIG_HOME="$account_home/.config" "$cli" whoami | awk '/^arn:/{print; exit}')"
+    db="$account_home/Library/Application Support/kiro-cli/data.sqlite3"
+    [[ -f "$db" ]] || db="$account_home/.local/share/kiro-cli/data.sqlite3"
+    if [[ -z "$profile" || ! -f "$db" ]]; then
+      print -u2 "Login did not produce a profile and database in $account_dir. Existing accounts were not changed."
+      exit 1
+    fi
+    chmod 600 "$db"
+    python3 - "$root/accounts.json" "$name" "$db" "$profile" <<'PY'
+import json, os, sys, tempfile
+path, name, db, profile = sys.argv[1:]
+if os.path.exists(path):
+    with open(path) as f: data = json.load(f)
+else:
+    data = {'accounts': []}
+if any(a['name'] == name for a in data['accounts']):
+    raise SystemExit('Account already exists in config')
+data['accounts'].append({'name': name, 'db': db, 'profile_arn': profile})
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.accounts-')
+try:
+    with os.fdopen(fd, 'w') as f:
+        json.dump(data, f, indent=2); f.write('\n')
+    os.replace(tmp, path)
+finally:
+    if os.path.exists(tmp): os.unlink(tmp)
+PY
+    print "Added $name. Restart the gateway after adding accounts."
+    ;;
+  *) print -u2 'Usage: kiro-account login UCube|Modoo'; exit 2 ;;
+esac

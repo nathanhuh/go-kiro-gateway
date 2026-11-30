@@ -34,6 +34,7 @@ type Config struct {
 	Region       string
 	CredsFile    string
 	CLIDBFile    string
+	AccountsFile string
 
 	// Proxy
 	VPNProxyURL string
@@ -121,6 +122,7 @@ func Load() (*Config, error) {
 	cfg.Region = envStr("KIRO_REGION", "us-east-1")
 	cfg.CredsFile = normalizePath(envStr("KIRO_CREDS_FILE", ""))
 	cfg.CLIDBFile = normalizePath(envStr("KIRO_CLI_DB_FILE", ""))
+	cfg.AccountsFile = normalizePath(envStr("KIRO_ACCOUNTS_FILE", ""))
 
 	cfg.BackendMode = envEnum("BACKEND_MODE", "http", []string{"http", "acp"})
 	cfg.KiroCLIPath = normalizePath(envStr("KIRO_CLI_PATH", ""))
@@ -236,7 +238,7 @@ func validate(cfg *Config) error {
 	hasRefreshToken := cfg.RefreshToken != ""
 	hasCLIDB := cfg.CLIDBFile != ""
 
-	if !hasCredsFile && !hasRefreshToken && !hasCLIDB {
+	if !hasCredsFile && !hasRefreshToken && !hasCLIDB && cfg.AccountsFile == "" {
 		return fmt.Errorf(
 			"no credential source configured. Please set at least one of:\n" +
 				"  • KIRO_CREDS_FILE  — path to JSON credentials file from Kiro IDE\n" +

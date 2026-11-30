@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/rs/zerolog/log"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -96,8 +97,14 @@ func (c *kiroHTTPClient) RequestWithRetry(ctx context.Context, method, reqURL st
 	var lastErr error
 
 	for attempt := 0; attempt < maxRetries; attempt++ {
-		// Obtain a fresh access token for each attempt.
-		token, err := c.auth.GetAccessToken(ctx)
+		// Hold one account for the entire attempt, including refresh and payload.
+		manager := c.auth
+		accountIndex := -1
+		pool, pooled := c.auth.(*auth.AccountPool)
+		if pooled {
+			manager, accountIndex = pool.Select()
+		}
+		token, err := manager.GetAccessToken(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get access token: %w", err)
 		}
@@ -105,7 +112,22 @@ func (c *kiroHTTPClient) RequestWithRetry(ctx context.Context, method, reqURL st
 		// Marshal the payload to JSON.
 		var bodyBytes []byte
 		if payload != nil {
-			bodyBytes, err = json.Marshal(payload)
+			requestPayload := payload
+			if pooled {
+				if original, ok := payload.(map[string]any); ok {
+					copyPayload := make(map[string]any, len(original)+1)
+					for k, v := range original {
+						copyPayload[k] = v
+					}
+					if manager.ProfileARN() != "" {
+						copyPayload["profileArn"] = manager.ProfileARN()
+					} else {
+						delete(copyPayload, "profileArn")
+					}
+					requestPayload = copyPayload
+				}
+			}
+			bodyBytes, err = json.Marshal(requestPayload)
 			if err != nil {
 				return nil, fmt.Errorf("failed to marshal request payload: %w", err)
 			}
@@ -119,7 +141,7 @@ func (c *kiroHTTPClient) RequestWithRetry(ctx context.Context, method, reqURL st
 		}
 
 		// Set headers.
-		SetKiroHeaders(req, token, c.auth.Fingerprint(), c.auth.ProfileARN())
+		SetKiroHeaders(req, token, manager.Fingerprint(), manager.ProfileARN())
 		if stream {
 			req.Header.Set("Connection", "close")
 		}
@@ -149,6 +171,26 @@ func (c *kiroHTTPClient) RequestWithRetry(ctx context.Context, method, reqURL st
 			continue
 		}
 
+		// Inspect only bounded error bodies; preserve the body for the caller.
+		if pooled && resp.StatusCode != http.StatusOK {
+			part, readErr := io.ReadAll(io.LimitReader(resp.Body, 65536))
+			resp.Body = struct {
+				io.Reader
+				io.Closer
+			}{io.MultiReader(bytes.NewReader(part), resp.Body), resp.Body}
+			var upstream struct {
+				Reason string `json:"reason"`
+			}
+			if readErr == nil && json.Unmarshal(part, &upstream) == nil && upstream.Reason == "MONTHLY_REQUEST_COUNT" {
+				if pool.Reject(accountIndex) {
+					drainAndClose(resp)
+					attempt--
+					continue
+				}
+				return resp, nil
+			}
+		}
+
 		// Successful HTTP round-trip — inspect status code.
 		switch {
 		case resp.StatusCode == http.StatusOK:
@@ -158,7 +200,7 @@ func (c *kiroHTTPClient) RequestWithRetry(ctx context.Context, method, reqURL st
 			// 403 — force token refresh and retry.
 			drainAndClose(resp)
 			log.Debug().Int("attempt", attempt+1).Int("max", maxRetries).Msg("Received 403, refreshing token")
-			if refreshErr := c.auth.ForceRefresh(ctx); refreshErr != nil {
+			if refreshErr := manager.ForceRefresh(ctx); refreshErr != nil {
 				log.Debug().Err(refreshErr).Msg("Token refresh failed")
 			}
 			lastErr = fmt.Errorf("HTTP 403 Forbidden")

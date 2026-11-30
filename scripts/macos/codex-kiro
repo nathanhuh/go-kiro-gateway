@@ -8,7 +8,7 @@ if [[ ! -r "$key_file" ]]; then
 fi
 profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""
 logged_in=0
-if [[ -z "$profile" ]]; then
+if [[ -z "$profile" && ! -r "$HOME/.config/kiro-gateway/accounts.json" ]]; then
   print -u2 'Kiro login is required; starting sign-in.'
   kiro-cli login
   profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""

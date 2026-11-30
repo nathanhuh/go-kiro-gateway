@@ -10,7 +10,7 @@ for command in go kiro-cli codex python3 openssl launchctl; do
 done
 profile="$(kiro-cli whoami 2>/dev/null | awk '/^arn:/{print; exit}')" || profile=""
 if [[ -z "$profile" ]]; then print -u2 'Sign in to Kiro with IAM Identity Center first: kiro-cli login'; exit 1; fi
-for target in "$HOME/.local/bin/kiro-gateway" "$HOME/.local/bin/kiro-gateway-start" "$HOME/.local/bin/codex-kiro" "$launch_file" "$config_dir/key"; do
+for target in "$HOME/.local/bin/kiro-gateway" "$HOME/.local/bin/kiro-gateway-start" "$HOME/.local/bin/codex-kiro" "$HOME/.local/bin/kiro-account" "$launch_file" "$config_dir/key"; do
   if [[ -e "$target" ]]; then print -u2 "Already exists: $target. Existing installation was left unchanged."; exit 1; fi
 done
 build_dir="$(mktemp -d "${TMPDIR:-/tmp}/kiro-gateway-build.XXXXXXXX")"
@@ -22,6 +22,7 @@ openssl rand -hex 32 > "$config_dir/key"
 chmod 600 "$config_dir/key"
 install -m 755 "$build_dir/kiro-gateway" "$HOME/.local/bin/kiro-gateway"
 install -m 755 "$script_dir/kiro-gateway-start" "$HOME/.local/bin/kiro-gateway-start"
+install -m 755 "$script_dir/kiro-account" "$HOME/.local/bin/kiro-account"
 install -m 755 "$script_dir/codex-kiro" "$HOME/.local/bin/codex-kiro"
 python3 - "$launch_file" "$HOME" <<'PY'
 import plistlib, sys
