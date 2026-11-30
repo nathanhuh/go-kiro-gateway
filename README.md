@@ -976,3 +976,38 @@ have `name`, `db`, and `profile_arn` fields. Paths to SQLite databases may be
 absolute or relative to the account file. Without this file, the existing
 single-account configuration remains in use. A failed login can leave an
 account directory for inspection; the helper refuses to overwrite it.
+
+### Account manager (macOS)
+
+The `manager` directory contains a shared Python account manager and a native
+macOS menu bar app. The manager uses each account's isolated Kiro CLI home to
+query `/usage`; the returned usage is an estimate from Kiro. The menu shows
+configured priority, gateway health, and account usage. It does not claim to
+know which account the gateway currently selected. Refresh runs automatically
+every five minutes and can also be requested from the menu.
+
+```sh
+python3 manager/kiro_manager.py status
+python3 manager/kiro_manager.py status --json
+python3 manager/kiro_manager.py tui
+manager/macos/build.sh /tmp/codex-kiro-manager-build
+```
+
+The TUI can add the two preset accounts and change their priority. A priority
+change takes effect after a gateway restart. The existing login helper does not
+replace an already configured account; re-login is not yet supported by the
+manager. The menu bar app opens the TUI in Terminal for management actions.
+The app requires macOS command line tools with Python 3 and Kiro CLI. It is
+unsigned and does not install itself or enable login startup.
+
+The menu bar **Model for new sessions** submenu lists models from the local
+gateway. Selecting one saves it to `~/.config/kiro-gateway/model` and applies it
+to subsequently launched `codex-kiro` sessions. Existing sessions keep their
+model. `KIRO_CODEX_MODEL` overrides this selection for an individual launch.
+The model list reflects the gateway's model cache and does not guarantee that
+every account can use every listed model.
+
+The **Switch account** menu makes the chosen account first in the configured
+order and restarts the gateway after confirmation. The restart can interrupt
+active requests; quota failover remains enabled. If restarting fails, the saved
+priority remains on disk and must be applied by restarting the gateway.

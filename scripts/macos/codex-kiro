@@ -1,6 +1,13 @@
 #!/bin/zsh
 set -euo pipefail
 key_file="$HOME/.config/kiro-gateway/key"
+model_file="$HOME/.config/kiro-gateway/model"
+model="${KIRO_CODEX_MODEL:-}"
+if [[ -z "$model" && -r "$model_file" ]]; then model="$(<"$model_file")"; fi
+model="${model:-claude-opus-5.5}"
+if [[ ! "$model" =~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$' ]]; then
+  print -u2 'Invalid Kiro model setting.'; exit 1
+fi
 service="gui/$(id -u)/dev.nathanhuh.kiro-gateway"
 if [[ ! -r "$key_file" ]]; then
   print -u2 'Gateway key unavailable; run the macOS setup script.'
@@ -26,7 +33,7 @@ elif ! curl --silent --fail --max-time 2 http://127.0.0.1:18933/health >/dev/nul
 fi
 for attempt in {1..30}; do
   if curl --silent --fail --max-time 2 http://127.0.0.1:18933/health >/dev/null; then
-    exec codex -m "${KIRO_CODEX_MODEL:-claude-opus-5.5}" \
+    exec codex -m "$model" \
       -c 'model_provider="kiro"' \
       -c 'model_providers.kiro.name="Kiro Gateway"' \
       -c 'model_providers.kiro.base_url="http://127.0.0.1:18933/v1"' \
