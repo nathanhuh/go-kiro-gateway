@@ -52,7 +52,7 @@ func TestResponsesNonStreamingUpstreamFailure(t *testing.T) {
 	close(events)
 	rec := httptest.NewRecorder()
 	srv := &Server{}
-	srv.handleResponsesNonStreaming(rec, events, "test", 0, 0, streaming.StreamOptions{}, nil, time.Now())
+	srv.handleResponsesNonStreaming(rec, events, "test", 0, 0, streaming.StreamOptions{}, nil, nil, time.Now())
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}

@@ -663,3 +663,41 @@ func printEvents(t *testing.T, events []sseEvent) {
 
 // Unused — suppress compiler warning.
 var _ = fmt.Sprintf
+
+func TestResponsesToolCallItem_RestoresNamespace(t *testing.T) {
+	names := map[string]models.ResponsesToolName{
+		"mcp__cua_repl__js": {Name: "js", Namespace: "mcp__cua_repl"},
+	}
+	item := responsesToolCallItem("fc_1", "call_1", "mcp__cua_repl__js", `{}`, false, names)
+	if item["name"] != "js" || item["namespace"] != "mcp__cua_repl" {
+		t.Fatalf("item = %#v", item)
+	}
+	plain := responsesToolCallItem("fc_2", "call_2", "exec_command", `{}`, false, names)
+	if plain["name"] != "exec_command" {
+		t.Fatalf("plain item = %#v", plain)
+	}
+	if _, ok := plain["namespace"]; ok {
+		t.Fatalf("top-level tool should have no namespace: %#v", plain)
+	}
+}
+
+func TestBuildResponsesResponse_RestoresNamespace(t *testing.T) {
+	resp := BuildResponsesResponse(&CollectedResponse{
+		ToolCalls: []ToolCallInfo{{ID: "call_1", Name: "mcp__cua_repl__js", Arguments: `{}`}},
+	}, ResponsesNonStreamOptions{
+		Model:     "test",
+		ToolNames: map[string]models.ResponsesToolName{"mcp__cua_repl__js": {Name: "js", Namespace: "mcp__cua_repl"}},
+	})
+	var found bool
+	for _, item := range resp.Output {
+		if item.Type == "function_call" {
+			found = true
+			if item.Name != "js" || item.Namespace != "mcp__cua_repl" {
+				t.Fatalf("output item = %+v", item)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no function_call output item")
+	}
+}

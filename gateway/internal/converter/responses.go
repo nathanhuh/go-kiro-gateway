@@ -8,6 +8,8 @@
 package converter
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 
@@ -236,7 +238,7 @@ func convertInputItemSlice(items []models.InputItem) []UnifiedMessage {
 				"id":   toolUseID,
 				"type": "function",
 				"function": map[string]any{
-					"name":      item.Name,
+					"name":      ResponsesFlatToolName(item.Namespace, item.Name),
 					"arguments": arguments,
 				},
 			}
@@ -380,12 +382,20 @@ func convertResponsesTools(tools []models.ResponsesTool) []UnifiedTool {
 	}
 
 	var out []UnifiedTool
-	var appendTool func(models.ResponsesTool)
-	appendTool = func(t models.ResponsesTool) {
+	var appendTool func(models.ResponsesTool, string)
+	appendTool = func(t models.ResponsesTool, namespace string) {
 		switch t.Type {
 		case "namespace":
+			// Codex routes namespaced calls (for example MCP tools) by the
+			// namespace plus the child name, so record it on each child.
+			// "functions" is the Responses default namespace; calls to its
+			// tools come back without a namespace, so keep them top-level.
+			childNamespace := t.Name
+			if childNamespace == defaultResponsesNamespace {
+				childNamespace = namespace
+			}
 			for _, child := range t.Tools {
-				appendTool(child)
+				appendTool(child, childNamespace)
 			}
 
 		case "function":
@@ -394,9 +404,11 @@ func convertResponsesTools(tools []models.ResponsesTool) []UnifiedTool {
 				schema = map[string]any{}
 			}
 			out = append(out, UnifiedTool{
-				Name:        t.Name,
+				Name:        ResponsesFlatToolName(namespace, t.Name),
 				Description: t.Description,
 				InputSchema: schema,
+				ClientName:  t.Name,
+				Namespace:   namespace,
 			})
 
 		case "custom":
@@ -404,9 +416,11 @@ func convertResponsesTools(tools []models.ResponsesTool) []UnifiedTool {
 			// input in one string property, then unwrap it again when emitting
 			// Responses custom_tool_call events.
 			out = append(out, UnifiedTool{
-				Name:        t.Name,
+				Name:        ResponsesFlatToolName(namespace, t.Name),
 				Description: t.Description,
 				Kind:        "custom",
+				ClientName:  t.Name,
+				Namespace:   namespace,
 				InputSchema: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -426,7 +440,7 @@ func convertResponsesTools(tools []models.ResponsesTool) []UnifiedTool {
 	}
 
 	for _, tool := range tools {
-		appendTool(tool)
+		appendTool(tool, "")
 	}
 	if len(out) == 0 {
 		return nil
@@ -461,6 +475,47 @@ func mergeResponsesTools(groups ...[]UnifiedTool) []UnifiedTool {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+// defaultResponsesNamespace is the implicit namespace of plain function tools.
+const defaultResponsesNamespace = "functions"
+
+// maxKiroToolNameLength is Kiro's tool-name limit (see validateToolNames).
+const maxKiroToolNameLength = 64
+
+// ResponsesFlatToolName returns the unique flat name sent to Kiro for a
+// Responses tool. Top-level tools keep their name. Namespaced tools are
+// qualified as namespace__name, the same form Codex uses for flat MCP tool
+// names, so tools that share a child name in different namespaces stay
+// distinct. Names over Kiro's limit are shortened with a stable hash suffix.
+func ResponsesFlatToolName(namespace, name string) string {
+	if namespace == "" || namespace == defaultResponsesNamespace {
+		return name
+	}
+	flat := namespace + "__" + name
+	if strings.HasSuffix(namespace, "__") {
+		flat = namespace + name
+	}
+	if len(flat) <= maxKiroToolNameLength {
+		return flat
+	}
+	sum := sha256.Sum256([]byte(flat))
+	suffix := "_" + hex.EncodeToString(sum[:])[:8]
+	return flat[:maxKiroToolNameLength-len(suffix)] + suffix
+}
+
+// ResponsesToolNames maps each flat Kiro tool name to the client-visible
+// Responses identity that must be restored on emitted tool calls.
+func ResponsesToolNames(tools []UnifiedTool) map[string]models.ResponsesToolName {
+	names := make(map[string]models.ResponsesToolName, len(tools))
+	for _, tool := range tools {
+		clientName := tool.ClientName
+		if clientName == "" {
+			clientName = tool.Name
+		}
+		names[tool.Name] = models.ResponsesToolName{Name: clientName, Namespace: tool.Namespace}
+	}
+	return names
+}
 
 // typedName returns a human-readable type name for unknown input values,
 // used in warning messages.

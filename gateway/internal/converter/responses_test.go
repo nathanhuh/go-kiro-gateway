@@ -643,3 +643,62 @@ func TestConvertResponsesRequest_FunctionCallOutputEmptyResult(t *testing.T) {
 		t.Errorf("content = %v, want '(empty result)'", tr["content"])
 	}
 }
+
+func TestConvertResponsesRequest_NamespacedToolsGetQualifiedNames(t *testing.T) {
+	req := models.ResponsesRequest{
+		Model: "test",
+		Input: "hi",
+		Tools: []models.ResponsesTool{
+			{Type: "function", Name: "exec_command"},
+			{Type: "namespace", Name: "mcp__cua_repl", Tools: []models.ResponsesTool{{Type: "function", Name: "js"}}},
+			{Type: "namespace", Name: "mcp__node_repl", Tools: []models.ResponsesTool{{Type: "function", Name: "js"}}},
+		},
+	}
+	result, err := ConvertResponsesRequest(req, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Tools) != 3 {
+		t.Fatalf("expected 3 tools (same child name in two namespaces), got %d", len(result.Tools))
+	}
+	names := ResponsesToolNames(result.Tools)
+	if got := names["exec_command"]; got.Name != "exec_command" || got.Namespace != "" {
+		t.Fatalf("top-level tool identity = %+v", got)
+	}
+	if got := names["mcp__cua_repl__js"]; got.Name != "js" || got.Namespace != "mcp__cua_repl" {
+		t.Fatalf("cua_repl identity = %+v", got)
+	}
+	if got := names["mcp__node_repl__js"]; got.Name != "js" || got.Namespace != "mcp__node_repl" {
+		t.Fatalf("node_repl identity = %+v", got)
+	}
+}
+
+func TestResponsesFlatToolName_RespectsKiroLimit(t *testing.T) {
+	ns := "mcp__codex_apps__plugin_management"
+	name := "_list_available_workspace_connections_with_extra_detail"
+	flat := ResponsesFlatToolName(ns, name)
+	if len(flat) > maxKiroToolNameLength {
+		t.Fatalf("flat name too long: %d", len(flat))
+	}
+	if flat != ResponsesFlatToolName(ns, name) {
+		t.Fatal("flat name is not stable")
+	}
+	if flat == ResponsesFlatToolName(ns, name+"2") {
+		t.Fatal("different tools collided")
+	}
+}
+
+func TestConvertResponsesRequest_NamespacedCallHistoryUsesFlatName(t *testing.T) {
+	items := []models.InputItem{
+		{Type: "function_call", CallID: "call_1", Name: "js", Namespace: "mcp__cua_repl", Arguments: `{}`},
+		{Type: "function_call_output", CallID: "call_1", Output: "ok"},
+	}
+	result, err := ConvertResponsesRequest(models.ResponsesRequest{Model: "test", Input: inputItems(items)}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	fn := result.Messages[0].ToolCalls[0]["function"].(map[string]any)
+	if fn["name"] != "mcp__cua_repl__js" {
+		t.Fatalf("history tool name = %v, want mcp__cua_repl__js", fn["name"])
+	}
+}

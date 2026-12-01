@@ -48,6 +48,10 @@ type UnifiedTool struct {
 	// Kiro receives both kinds as JSON-schema tools; Responses output uses Kind
 	// to restore the client-visible custom tool call event shape.
 	Kind string
+	// ClientName and Namespace are the Responses identity Codex expects back
+	// on tool calls. Name is the flat, unique name sent to Kiro.
+	ClientName string
+	Namespace  string
 }
 
 // KiroPayloadResult is returned by BuildKiroPayload. Payload is the

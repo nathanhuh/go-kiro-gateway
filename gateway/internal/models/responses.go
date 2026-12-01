@@ -57,6 +57,7 @@ type InputItem struct {
 	// function_call and custom_tool_call fields
 	CallID    string `json:"call_id,omitempty"`
 	Name      string `json:"name,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
 	Arguments string `json:"arguments,omitempty"`
 	Input     string `json:"input,omitempty"`
 
@@ -135,6 +136,7 @@ type OutputItem struct {
 	// function_call and custom_tool_call fields
 	CallID    string `json:"call_id,omitempty"`
 	Name      string `json:"name,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
 	Arguments string `json:"arguments,omitempty"`
 	Input     string `json:"input,omitempty"`
 
@@ -166,4 +168,12 @@ type ResponsesUsage struct {
 type ResponsesError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// ResponsesToolName is the client-visible identity of a tool. Codex groups MCP
+// tools in namespaces and routes a call by both fields, so the gateway must
+// restore the namespace that Kiro's flat tool list cannot carry.
+type ResponsesToolName struct {
+	Name      string
+	Namespace string
 }

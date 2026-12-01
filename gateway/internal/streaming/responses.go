@@ -74,6 +74,10 @@ type ResponsesStreamOptions struct {
 	// CustomToolNames identifies tools whose Kiro JSON arguments must be
 	// restored to Responses custom_tool_call free-form input events.
 	CustomToolNames map[string]bool
+
+	// ToolNames maps flat Kiro tool names to the Responses name and
+	// namespace Codex uses to route the call.
+	ToolNames map[string]models.ResponsesToolName
 }
 
 // ResponsesNonStreamOptions configures the non-streaming response builder.
@@ -82,6 +86,7 @@ type ResponsesNonStreamOptions struct {
 	MaxInputTokens  int
 	InputTokens     int
 	CustomToolNames map[string]bool
+	ToolNames       map[string]models.ResponsesToolName
 }
 
 // ---------------------------------------------------------------------------
@@ -116,23 +121,39 @@ func customToolInput(arguments string) string {
 	return arguments
 }
 
-func responsesToolCallItem(itemID, callID, name, arguments string, custom bool) map[string]any {
+// resolveResponsesToolName returns the client-visible name and namespace for
+// a flat Kiro tool name. Unknown names pass through unchanged.
+func resolveResponsesToolName(flat string, names map[string]models.ResponsesToolName) (string, string) {
+	if id, ok := names[flat]; ok && id.Name != "" {
+		return id.Name, id.Namespace
+	}
+	return flat, ""
+}
+
+func responsesToolCallItem(itemID, callID, flatName, arguments string, custom bool, names map[string]models.ResponsesToolName) map[string]any {
+	name, namespace := resolveResponsesToolName(flatName, names)
+	var item map[string]any
 	if custom {
-		return map[string]any{
+		item = map[string]any{
 			"type":    "custom_tool_call",
 			"id":      itemID,
 			"call_id": callID,
 			"name":    name,
 			"input":   customToolInput(arguments),
 		}
+	} else {
+		item = map[string]any{
+			"type":      "function_call",
+			"id":        itemID,
+			"call_id":   callID,
+			"name":      name,
+			"arguments": arguments,
+		}
 	}
-	return map[string]any{
-		"type":      "function_call",
-		"id":        itemID,
-		"call_id":   callID,
-		"name":      name,
-		"arguments": arguments,
+	if namespace != "" {
+		item["namespace"] = namespace
 	}
+	return item
 }
 
 func responsesToolCallItemID(custom bool) string {
@@ -241,6 +262,7 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 				activeToolCallName,
 				args,
 				activeToolCallCustom,
+				opts.ToolNames,
 			),
 		})
 		if activeToolCallID != "" {
@@ -354,6 +376,7 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 					activeToolCallName,
 					"",
 					activeToolCallCustom,
+					opts.ToolNames,
 				),
 			})
 
@@ -433,7 +456,7 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 		writeResponsesEvent(w, flusher, "response.output_item.added", map[string]any{
 			"type":         "response.output_item.added",
 			"output_index": idx,
-			"item":         responsesToolCallItem(itemID, callID, tc.Name, "", custom),
+			"item":         responsesToolCallItem(itemID, callID, tc.Name, "", custom, opts.ToolNames),
 		})
 		if custom {
 			input := customToolInput(tc.Arguments)
@@ -466,7 +489,7 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 		writeResponsesEvent(w, flusher, "response.output_item.done", map[string]any{
 			"type":         "response.output_item.done",
 			"output_index": idx,
-			"item":         responsesToolCallItem(itemID, callID, tc.Name, tc.Arguments, custom),
+			"item":         responsesToolCallItem(itemID, callID, tc.Name, tc.Arguments, custom, opts.ToolNames),
 		})
 	}
 
@@ -508,6 +531,7 @@ func StreamToResponses(w http.ResponseWriter, events <-chan KiroEvent, opts Resp
 		messageItemID,
 		opts.CustomToolNames,
 		toolCallItemIDs,
+		opts.ToolNames,
 	)
 
 	usage := map[string]any{
@@ -590,20 +614,23 @@ func BuildResponsesResponse(resp *CollectedResponse, opts ResponsesNonStreamOpti
 		if callID == "" {
 			callID = GenerateToolCallID()
 		}
+		name, namespace := resolveResponsesToolName(tc.Name, opts.ToolNames)
 		if custom {
 			output = append(output, models.OutputItem{
-				Type:   "custom_tool_call",
-				ID:     itemID,
-				CallID: callID,
-				Name:   tc.Name,
-				Input:  customToolInput(tc.Arguments),
+				Type:      "custom_tool_call",
+				ID:        itemID,
+				CallID:    callID,
+				Name:      name,
+				Namespace: namespace,
+				Input:     customToolInput(tc.Arguments),
 			})
 		} else {
 			output = append(output, models.OutputItem{
 				Type:      "function_call",
 				ID:        itemID,
 				CallID:    callID,
-				Name:      tc.Name,
+				Name:      name,
+				Namespace: namespace,
 				Arguments: tc.Arguments,
 			})
 		}
@@ -658,6 +685,7 @@ func buildFinalOutputItems(
 	messageItemID string,
 	customToolNames map[string]bool,
 	toolCallItemIDs map[string]string,
+	toolNames map[string]models.ResponsesToolName,
 ) []map[string]any {
 	var items []map[string]any
 
@@ -701,6 +729,7 @@ func buildFinalOutputItems(
 			tc.Name,
 			tc.Arguments,
 			custom,
+			toolNames,
 		))
 	}
 

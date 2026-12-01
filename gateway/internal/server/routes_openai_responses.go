@@ -116,6 +116,7 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 			customToolNames[tool.Name] = true
 		}
 	}
+	toolNames := converter.ResponsesToolNames(converted.Tools)
 
 	// Resolve model name.
 	resolution := s.resolver.Resolve(req.Model)
@@ -177,9 +178,9 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Stream {
-		s.handleResponsesStreaming(w, events, req.Model, maxInputTokens, inputTokens, streamOpts, customToolNames, start)
+		s.handleResponsesStreaming(w, events, req.Model, maxInputTokens, inputTokens, streamOpts, customToolNames, toolNames, start)
 	} else {
-		s.handleResponsesNonStreaming(w, events, req.Model, maxInputTokens, inputTokens, streamOpts, customToolNames, start)
+		s.handleResponsesNonStreaming(w, events, req.Model, maxInputTokens, inputTokens, streamOpts, customToolNames, toolNames, start)
 	}
 }
 
@@ -213,6 +214,7 @@ func (s *Server) handleResponsesStreaming(
 	inputTokens int,
 	streamOpts streaming.StreamOptions,
 	customToolNames map[string]bool,
+	toolNames map[string]models.ResponsesToolName,
 	start time.Time,
 ) {
 	responsesOpts := streaming.ResponsesStreamOptions{
@@ -221,6 +223,7 @@ func (s *Server) handleResponsesStreaming(
 		MaxInputTokens:       maxInputTokens,
 		InputTokens:          inputTokens,
 		CustomToolNames:      customToolNames,
+		ToolNames:            toolNames,
 	}
 
 	truncatedCalls := streaming.StreamToResponses(w, events, responsesOpts)
@@ -255,6 +258,7 @@ func (s *Server) handleResponsesNonStreaming(
 	inputTokens int,
 	streamOpts streaming.StreamOptions,
 	customToolNames map[string]bool,
+	toolNames map[string]models.ResponsesToolName,
 	start time.Time,
 ) {
 	collected := streaming.CollectFullResponse(events)
@@ -268,6 +272,7 @@ func (s *Server) handleResponsesNonStreaming(
 		MaxInputTokens:  maxInputTokens,
 		InputTokens:     inputTokens,
 		CustomToolNames: customToolNames,
+		ToolNames:       toolNames,
 	})
 
 	if s.config.TruncationRecovery {
