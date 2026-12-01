@@ -146,7 +146,18 @@ func normalizeResponsesToolItems(items []models.InputItem) []models.InputItem {
 			if item.CallID != "" {
 				if index, exists := outputIndexes[item.CallID]; exists {
 					existing := normalized[index]
-					existing.Output = mergeResponsesToolOutputs(existing.Output, item.Output)
+					// Merging flattens text; keep image blocks from one copy
+					// (duplicates carry the same images) so they still reach Kiro.
+					images := responsesImageBlocks(existing.Output)
+					if len(images) == 0 {
+						images = responsesImageBlocks(item.Output)
+					}
+					merged := mergeResponsesToolOutputs(existing.Output, item.Output)
+					if len(images) > 0 {
+						existing.Output = append([]any{map[string]any{"type": "input_text", "text": merged}}, images...)
+					} else {
+						existing.Output = merged
+					}
 					normalized[index] = existing
 					continue
 				}
@@ -221,6 +232,9 @@ func convertInputItemSlice(items []models.InputItem) []UnifiedMessage {
 				"content":     content,
 			}
 			pendingToolResults = append(pendingToolResults, tr)
+			// Tools such as view_image return images inside the output
+			// array. Kiro carries them on the user message with the results.
+			pendingToolImages = append(pendingToolImages, extractResponsesImages(item.Output)...)
 
 		case "function_call", "custom_tool_call":
 			// Assistant tool call from history — flush pending tool results first.
@@ -318,13 +332,7 @@ func convertResponsesMessageItem(item models.InputItem) UnifiedMessage {
 			}
 		case "input_image":
 			if cb.ImageURL != nil && cb.ImageURL.URL != "" {
-				img := extractOpenAIImageURL(map[string]any{
-					"image_url": map[string]any{
-						"url":    cb.ImageURL.URL,
-						"detail": cb.ImageURL.Detail,
-					},
-				})
-				if img != nil {
+				if img := responsesImageFromURL(cb.ImageURL.URL); img != nil {
 					um.Images = append(um.Images, *img)
 				}
 			}
@@ -478,6 +486,47 @@ func mergeResponsesTools(groups ...[]UnifiedTool) []UnifiedTool {
 
 // defaultResponsesNamespace is the implicit namespace of plain function tools.
 const defaultResponsesNamespace = "functions"
+
+// responsesImageFromURL converts a data URI into a Kiro image. URL images
+// are not supported by Kiro and are skipped by extractOpenAIImageURL.
+func responsesImageFromURL(url string) *UnifiedImage {
+	return extractOpenAIImageURL(map[string]any{"image_url": map[string]any{"url": url}})
+}
+
+// responsesImageBlocks returns the input_image blocks in a tool output.
+func responsesImageBlocks(output any) []any {
+	blocks, ok := output.([]any)
+	if !ok {
+		return nil
+	}
+	var images []any
+	for _, raw := range blocks {
+		if m, ok := raw.(map[string]any); ok && m["type"] == "input_image" {
+			images = append(images, m)
+		}
+	}
+	return images
+}
+
+// extractResponsesImages extracts images from a Responses tool output array.
+// image_url may be a data URI string or an object with a url field.
+func extractResponsesImages(output any) []UnifiedImage {
+	var images []UnifiedImage
+	for _, raw := range responsesImageBlocks(output) {
+		m := raw.(map[string]any)
+		var url string
+		switch v := m["image_url"].(type) {
+		case string:
+			url = v
+		case map[string]any:
+			url, _ = v["url"].(string)
+		}
+		if img := responsesImageFromURL(url); img != nil {
+			images = append(images, *img)
+		}
+	}
+	return images
+}
 
 // maxKiroToolNameLength is Kiro's tool-name limit (see validateToolNames).
 const maxKiroToolNameLength = 64

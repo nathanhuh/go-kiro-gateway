@@ -702,3 +702,48 @@ func TestConvertResponsesRequest_NamespacedCallHistoryUsesFlatName(t *testing.T)
 		t.Fatalf("history tool name = %v, want mcp__cua_repl__js", fn["name"])
 	}
 }
+
+func TestConvertResponsesRequest_InputImageStringURL(t *testing.T) {
+	raw := `{"model":"test","input":[{"type":"message","role":"user","content":[
+		{"type":"input_text","text":"what is this?"},
+		{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo=","detail":"high"}]}]}`
+	var req models.ResponsesRequest
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	result, err := ConvertResponsesRequest(req, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	imgs := result.Messages[len(result.Messages)-1].Images
+	if len(imgs) != 1 || imgs[0].MediaType != "image/png" || imgs[0].Data != "iVBORw0KGgo=" {
+		t.Fatalf("images = %+v", imgs)
+	}
+}
+
+func TestConvertResponsesRequest_ToolOutputImage(t *testing.T) {
+	raw := `{"model":"test","input":[
+		{"type":"message","role":"user","content":"look"},
+		{"type":"function_call","call_id":"c1","name":"view_image","arguments":"{}"},
+		{"type":"function_call_output","call_id":"c1","output":[
+			{"type":"input_image","image_url":"data:image/png;base64,AAAA","detail":"high"}]},
+		{"type":"function_call_output","call_id":"c1","output":[
+			{"type":"input_image","image_url":"data:image/png;base64,AAAA","detail":"high"}]}]}`
+	var req models.ResponsesRequest
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	result, err := ConvertResponsesRequest(req, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var images []UnifiedImage
+	for _, m := range result.Messages {
+		if len(m.ToolResults) > 0 {
+			images = append(images, m.Images...)
+		}
+	}
+	if len(images) != 1 || images[0].Data != "AAAA" {
+		t.Fatalf("tool-result images = %+v", images)
+	}
+}

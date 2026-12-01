@@ -8,6 +8,8 @@
 // Reference: https://platform.openai.com/docs/api-reference/responses
 package models
 
+import "encoding/json"
+
 // ---------------------------------------------------------------------------
 // Request types
 // ---------------------------------------------------------------------------
@@ -78,9 +80,28 @@ type ContentBlock struct {
 }
 
 // ImageURLBlock holds an image URL (data URI or http/https) in a content block.
+//
+// The Responses API (and Codex) send image_url as a plain string, while the
+// Chat Completions shape uses an object with a url field. Both are accepted.
 type ImageURLBlock struct {
 	URL    string `json:"url"`
 	Detail string `json:"detail,omitempty"`
+}
+
+// UnmarshalJSON accepts either a URL string or an {"url", "detail"} object.
+func (b *ImageURLBlock) UnmarshalJSON(data []byte) error {
+	var url string
+	if err := json.Unmarshal(data, &url); err == nil {
+		b.URL = url
+		return nil
+	}
+	type plain ImageURLBlock
+	var obj plain
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return err
+	}
+	*b = ImageURLBlock(obj)
+	return nil
 }
 
 // ResponsesTool defines a tool that the model may call. Codex may place these
